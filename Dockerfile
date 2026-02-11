@@ -1,9 +1,10 @@
 # --- Stage 1: Build Frontend (Vite) ---
-FROM node:18-alpine AS frontend-builder
+FROM node:20-alpine AS frontend-builder
 WORKDIR /app
 
-# Enable legacy OpenSSL for compatibility if needed
+# Increase memory and disable esbuild's internal parallelism to avoid crashes
 ENV NODE_OPTIONS="--max-old-space-size=4096"
+ENV ESBUILD_BINARY_PATH=/usr/local/bin/esbuild
 
 # Install build dependencies
 RUN apk add --no-cache libc6-compat python3 make g++
