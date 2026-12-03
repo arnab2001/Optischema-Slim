@@ -202,7 +202,7 @@ async def http_exception_handler(request, exc):
 from fastapi.staticfiles import StaticFiles
 import os
 
-static_dir = os.path.join(os.path.dirname(__file__), "static")
+static_dir = os.environ.get("OPTISCHEMA_STATIC_DIR", os.path.join(os.path.dirname(__file__), "static"))
 if os.path.exists(static_dir):
     app.mount("/", StaticFiles(directory=static_dir, html=True), name="static")
 

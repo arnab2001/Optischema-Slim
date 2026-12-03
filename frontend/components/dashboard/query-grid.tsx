@@ -1,7 +1,7 @@
 "use client";
 
 import { useAppStore } from "@/store/appStore";
-import { Database, Search, ArrowUpDown, ChevronRight } from "lucide-react";
+import { Database, Search, ArrowUpDown } from "lucide-react";
 import { useState } from "react";
 
 interface QueryMetric {

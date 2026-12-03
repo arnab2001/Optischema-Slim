@@ -3,6 +3,7 @@ Database connection manager for OptiSchema Slim.
 Handles the single active database connection.
 """
 
+import asyncio
 import logging
 import asyncpg
 from asyncpg import Pool, Connection
@@ -17,11 +18,16 @@ class ConnectionManager:
     """Manages the single active database connection."""
     
     def __init__(self):
+        self._lock = asyncio.Lock()
         self._pool: Optional[Pool] = None
         self._config: Optional[Dict[str, Any]] = None
         self._pg_version: Optional[int] = None  # Cached PostgreSQL version number
         
     async def connect(self, connection_string: str) -> Tuple[bool, Optional[str]]:
+        async with self._lock:
+            return await self._connect(connection_string)
+
+    async def _connect(self, connection_string: str) -> Tuple[bool, Optional[str]]:
         """
         Connect to a database using a connection string.
         
@@ -41,6 +47,8 @@ class ConnectionManager:
                 await self._pool.close()
                 self._pool = None
             
+            self._config = None
+            self._pg_version = None
             # Create new pool
             pool = await asyncpg.create_pool(
                 connection_string,
@@ -133,15 +141,13 @@ class ConnectionManager:
         if self._pool:
             return self._pool
             
-        # Try to load from storage
-        connection_string = await get_setting('active_connection')
-        if connection_string:
-            logger.info("Restoring connection from storage...")
-            success, _ = await self.connect(connection_string)
-            if success:
+        async with self._lock:
+            if self._pool:
                 return self._pool
-        
-        return None
+            connection_string = await get_setting('active_connection')
+            if connection_string:
+                await self._connect(connection_string)
+            return self._pool
 
     async def get_connection(self) -> Optional[Connection]:
         """Get a connection from the pool."""
@@ -150,20 +156,17 @@ class ConnectionManager:
             return await pool.acquire()
         return None
 
-    async def disconnect(self):
-        """Disconnect from the current database."""
-        if self._pool:
-            await self._pool.close()
+    async def disconnect(self, *, forget=False):
+        async with self._lock:
+            if forget:
+                await set_setting("active_connection", None)
+            if self._pool:
+                await self._pool.close()
             self._pool = None
-        
-        # Clear cached version on disconnect
-        self._pg_version = None
-        
-        # We might want to clear the setting too, or keep it for next restart?
-        # Let's keep it in storage, but clear memory.
-        # await set_setting('active_connection', None) 
+            self._config = None
+            self._pg_version = None
         logger.info("Disconnected from database")
-    
+
     def get_pg_version(self) -> Optional[int]:
         """Get cached PostgreSQL version number."""
         return self._pg_version
@@ -216,6 +219,9 @@ class ConnectionManager:
             # Check for SSL in query parameters
             if parsed.query:
                 query_params = parse_qs(parsed.query)
+                for key in ("host", "port"):
+                    if query_params.get(key):
+                        config[key] = query_params[key][-1]
                 if 'sslmode' in query_params:
                     sslmode = query_params['sslmode'][0].lower()
                     config['ssl'] = sslmode in ('require', 'prefer', 'allow')

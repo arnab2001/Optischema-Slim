@@ -60,14 +60,20 @@ class TestVersionFallback:
         cm = ConnectionManager()
         assert cm.get_pg_version() is None
 
-    def test_fallback_value_is_pg12(self):
-        """The fallback constant should be 120000 (PG 12)."""
-        # We can't easily test the async connect flow without a DB,
-        # but we verify the fallback constant exists in the source.
-        import inspect
+    @pytest.mark.asyncio
+    async def test_fallback_value_is_pg12(self, monkeypatch):
+        from unittest.mock import AsyncMock, MagicMock
         from connection_manager import ConnectionManager
-        source = inspect.getsource(ConnectionManager.connect)
-        assert "120000" in source, "Fallback version 120000 (PG12) should be in connect()"
+        conn = AsyncMock()
+        conn.fetchval.return_value = None
+        conn.fetchrow.return_value = None
+        pool = MagicMock()
+        pool.acquire.return_value.__aenter__.return_value = conn
+        monkeypatch.setattr("connection_manager.asyncpg.create_pool", AsyncMock(return_value=pool))
+        monkeypatch.setattr("connection_manager.set_setting", AsyncMock())
+        cm = ConnectionManager()
+        assert await cm.connect("postgresql://localhost/demo") == (True, None)
+        assert cm.get_pg_version() == 120000
 
 
 # ---------------------------------------------------------------------------

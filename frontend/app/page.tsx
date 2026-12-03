@@ -16,7 +16,7 @@ export default function Home() {
 
   // If already connected with a saved connection string, skip to extension check
   useEffect(() => {
-    if (isConnected && connectionString) {
+    if (isConnected) {
       setStep("check");
     } else {
       setStep("connect");

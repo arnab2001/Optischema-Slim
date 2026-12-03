@@ -38,6 +38,7 @@ class SettingsModel(BaseModel):
 async def get_settings():
     """Get all user settings."""
     settings = await get_all_settings()
+    settings.pop("active_connection", None)
     return settings
 
 @router.post("/settings")

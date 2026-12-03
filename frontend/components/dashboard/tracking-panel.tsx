@@ -72,14 +72,15 @@ export function TrackingPanel({target}: {target: string}) {
   const [error, setError] = useState("");
   useEffect(() => {
     let active = true;
-    async function load() {
+    async function load(event?: Event) {
       try {
         const res = await fetch(base);
         if (!res.ok) throw Error();
         const data = await res.json();
         if (active && data.target === target) {
           setTracks(data.tracks);
-          setSelected(old => data.tracks.some((t: Track) => t.id === old) ? old : data.tracks[0]?.id || 0);
+          const requested = (event as CustomEvent | undefined)?.detail;
+          setSelected(old => data.tracks.some((t: Track) => t.id === requested) ? requested : data.tracks.some((t: Track) => t.id === old) ? old : data.tracks[0]?.id || 0);
           setError("");
         }
       } catch { if (active) setError("Could not load tracked queries. Refresh to retry."); }

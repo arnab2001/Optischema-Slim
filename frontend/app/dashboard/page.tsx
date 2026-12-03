@@ -39,8 +39,8 @@ export default function DashboardPage() {
         body: JSON.stringify({target, queryid: query.queryid, userid: query.userid, toplevel: query.toplevel}),
       });
       const data = await response.json();
-      setTrackingMessage(response.ok ? "Tracking query " + query.queryid + " on " + target : data.detail);
-      if (response.ok) window.dispatchEvent(new Event("tracking-updated"));
+      setTrackingMessage(response.ok ? "Tracking query " + query.queryid + " on " + target : (data.message || data.detail || "Refresh and retry."));
+      if (response.ok) window.dispatchEvent(new CustomEvent("tracking-updated", {detail: data.id}));
     } catch {
       setTrackingMessage("Could not reach OptiSchema. Check your connection and retry.");
     }

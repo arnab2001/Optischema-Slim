@@ -55,7 +55,7 @@ async def disconnect_database():
     """
     Disconnect from the current database.
     """
-    await connection_manager.disconnect()
+    await connection_manager.disconnect(forget=True)
     return ConnectionResponse(success=True, message="Disconnected successfully")
 
 @router.get("/status")
@@ -113,7 +113,7 @@ async def save_current_connection(request: SaveConnectionRequest):
                     if parsed.password:
                         password = unquote(parsed.password)
                 except Exception as e:
-                    logger.warning(f"Could not parse connection string: {e}")
+                    logger.warning("Could not parse connection settings")
             
             # Also try to get from storage (active_connection setting)
             if not password:
@@ -126,7 +126,7 @@ async def save_current_connection(request: SaveConnectionRequest):
                         if parsed.password:
                             password = unquote(parsed.password)
                     except Exception as e:
-                        logger.warning(f"Could not parse stored connection string: {e}")
+                        logger.warning("Could not parse stored connection settings")
     
     if not password:
         raise HTTPException(

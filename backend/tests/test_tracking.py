@@ -37,3 +37,16 @@ def test_observed_change(before, after, status, pct):
     assert result["status"] == status
     assert result["difference_ms"] == after-before
     assert (round(result["difference_pct"], 2) if result["difference_pct"] is not None else None) == pct
+
+@pytest.mark.parametrize("case,reason", [("missing","missing"), ("restart","epoch"), ("reset","reset"), ("idle","Zero calls"), ("gap","gap"), ("short","two samples")])
+def test_inconclusive_evidence(case, reason):
+    from services.outcomes import summarize
+    left = dict(at=1, calls=10, execution_ms=10, epoch="a", member="m", reason=None)
+    right = dict(left, at=2, calls=20, execution_ms=20)
+    changes = dict(missing={"reason":"Statement missing"}, restart={"epoch":"b"}, reset={"calls":1},
+                   idle={"calls":10, "execution_ms":10}, gap={"at":10}, short={})
+    right.update(changes[case])
+    rows = [left] if case == "short" else [left,right]
+    result = summarize(rows, (1,right["at"]), 1)
+    assert reason in result["reason"]
+    assert result["mean_ms"] is None

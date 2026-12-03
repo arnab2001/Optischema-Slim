@@ -24,7 +24,7 @@ export function OutcomeReport({id, revision}: {id: number; revision: number}) {
         const data = await res.json();
         if (abort.signal.aborted) return;
         setReport(res.ok ? data : null);
-        setMessage(res.ok ? "" : data.detail);
+        setMessage(res.ok ? "" : (data.message || data.detail || "Refresh and retry."));
       } catch { if (!abort.signal.aborted) { setReport(null); setMessage("Could not load the report. Refresh to retry."); } }
     }
     load();
