@@ -8,7 +8,7 @@ From the checkout matching the release candidate, set `OPTISCHEMA_IMAGE` to its 
 OPTISCHEMA_IMAGE=optischema-slim:alpha-candidate docker compose -f docker-compose.outcome.yml up -d
 ```
 
-Open `http://127.0.0.1:8452/queries#tracked-queries`. After the seed service collects both windows, **Tracked queries** shows the indexed workload report. The Compose project uses two dedicated volumes and publishes only the app on loopback. To replay with fresh fixture history, run the same Compose command with `down -v` before starting it again. This deletes the two outcome-demo volumes and their evidence.
+Open `http://127.0.0.1:8452/tracked-queries`. After the seed service collects both windows, **Tracked queries** shows the indexed workload report. The Compose project uses two dedicated volumes and publishes only the app on loopback. To replay with fresh fixture history, run the same Compose command with `down -v` before starting it again. This deletes the two outcome-demo volumes and their evidence.
 
 ## Local validation fixture
 
@@ -20,7 +20,7 @@ From a fresh checkout on macOS or Linux, install PostgreSQL server binaries with
 
 The script starts a private PostgreSQL instance and the app on loopback. It creates four fixed 150,000-row workloads in a fresh database. It then tracks each query, runs traffic, records an index creation, index removal or statistics reset, and saves comparison windows through the same API the dashboard uses. Allow about a minute for sampling plus time for dependency installation and the frontend build. No API keys are needed.
 
-Open the Queries URL printed in the terminal. Under **Tracked queries**, choose an investigation. The deployment reference identifies the scenario. Inspect the call counts, mean execution time and coverage in each window. Expand **Inspect sample intervals** to read individual rates and gaps. **Export report as JSON** saves the same evidence at full precision.
+Open the Tracked queries URL printed in the terminal. Under **Tracked queries**, choose an investigation. The deployment reference identifies the scenario. Inspect the call counts, mean execution time and coverage in each window. Expand **Inspect sample intervals** to read individual rates and gaps. **Export report as JSON** saves the same evidence at full precision.
 
 | Fixture | Expected report |
 |---|---|
@@ -31,7 +31,7 @@ Open the Queries URL printed in the terminal. Under **Tracked queries**, choose 
 
 A fresh checkout on Apple Silicon with PostgreSQL 18.7 and Node 24 completed in 66 seconds with dependencies available in the local package caches. It observed a 99.31% reduction for the indexed lookup. After the reset the collector SQL averaged 0.24 ms per poll over six polls at a two-second interval. This measures database execution time for this fixture. Collection latency, CPU, storage costs and workload effects depend on the target. The app defaults to a 30-second polling interval outside this demo.
 
-To try another query, choose **Track query** in Query Impact Explorer. Keep OptiSchema running while traffic executes. Record a deployment reference, select baseline and comparison windows with at least two samples each, then save. Use **Refresh report** after more traffic arrives. The mean is total execution time divided by calls within observed intervals. A production before/after difference can also reflect changes in traffic or cache state.
+To try another query, choose **Track query** in Monitor’s Query Impact Explorer. Keep OptiSchema running while traffic executes. Record a deployment reference, select baseline and comparison windows with at least two samples each, then save. Use **Refresh report** after more traffic arrives. The mean is total execution time divided by calls within observed intervals. A production before/after difference can also reflect changes in traffic or cache state.
 
 Press Ctrl-C in the terminal to stop both demo processes. A repeat invocation creates fresh PostgreSQL and SQLite data. For a terminal-only check that exits automatically, run `./demo/query-outcome.sh --check`. On PostgreSQL 18, run `DEMO_PGSS_VERSION=1.10 ./demo/query-outcome.sh --check` to check a selective reset without a per-statement epoch timestamp.
 

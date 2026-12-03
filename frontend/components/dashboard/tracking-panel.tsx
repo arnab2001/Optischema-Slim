@@ -1,7 +1,7 @@
 import { OutcomeReport } from "./outcome-report";
 import { useEffect, useState } from "react";
 
-const base = (import.meta.env.VITE_API_URL || "") + "/api/tracking";
+export const trackingApi = (import.meta.env.VITE_API_URL || "") + "/api/tracking";
 const fields = {
   before_start: "Baseline starts", before_end: "Baseline ends", deployed: "Deployed at",
   after_start: "Comparison starts", after_end: "Comparison ends",
@@ -29,7 +29,7 @@ function Investigation({id, baselineReady}: {id: number; baselineReady: boolean}
   const [revision, setRevision] = useState(0);
   const [warmup, setWarmup] = useState(0);
   const [suggestion, setSuggestion] = useState<SuggestedWindows | null>(null);
-  const path = base + "/" + id;
+  const path = trackingApi + "/" + id;
 
   function loadChange(data: Change) {
     setSaved(data);
@@ -162,7 +162,7 @@ function Collection({id, onReadiness}: {id: number; onReadiness: (ready: boolean
       clearTimeout(timer);
       if (document.hidden || controller.signal.aborted) return;
       try {
-        const response = await fetch(base + "/" + id + "/status", {signal: controller.signal});
+        const response = await fetch(trackingApi + "/" + id + "/status", {signal: controller.signal});
         if (!response.ok) throw Error();
         setStatus(await response.json());
       } catch {
@@ -187,11 +187,11 @@ function Collection({id, onReadiness}: {id: number; onReadiness: (ready: boolean
     setChanging(true);
     setError("");
     try {
-      const response = await fetch(base + "/" + id + "/state", {method: "PUT",
+      const response = await fetch(trackingApi + "/" + id + "/state", {method: "PUT",
         headers: {"Content-Type": "application/json"},
         body: JSON.stringify({enabled: status?.state === "Paused"})});
       if (!response.ok) throw Error();
-      const next = await fetch(base + "/" + id + "/status");
+      const next = await fetch(trackingApi + "/" + id + "/status");
       if (!next.ok) throw Error();
       setStatus(await next.json());
     } catch { setError("Could not change collection. Check the connection and retry."); }
@@ -218,53 +218,58 @@ function TrackedInvestigation({id}: {id: number}) {
   </div>;
 }
 
-export function TrackingPanel({target, targetLabel, previews, onTracks}: {
-  target: string; targetLabel: string; previews: Map<string,string>; onTracks: (selection: {target: string; tracks: Track[]}) => void;
+export function TrackingPanel({target, targetLabel, previews, requestedId}: {
+  target: string; targetLabel: string; previews: Map<string,string>; requestedId?: number;
 }) {
   const storageKey = "optischema:investigation:" + target;
   const [tracks, setTracks] = useState<Track[]>([]);
   const [selected, setSelected] = useState(() => Number(localStorage.getItem(storageKey)));
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   useEffect(() => {
-    let generation = 0;
     const controller = new AbortController();
-    async function load(event?: Event) {
-      const requested = (event as CustomEvent | undefined)?.detail;
-      const current = ++generation;
+    async function load() {
+      setLoading(true);
       try {
-        const res = await fetch(base, {signal: controller.signal});
-        if (!res.ok) throw Error();
-        const data = await res.json();
-        if (controller.signal.aborted || current !== generation) return;
-        const next: Track[] = data.target === target ? data.tracks : [];
-        setTracks(next);
-        onTracks({target, tracks: next});
-        setSelected(old => next.some(t => t.id === requested) ? requested :
-          next.some(t => t.id === old) ? old : next[0]?.id ?? 0);
-        setError(data.target === target ? "" : "The active database changed. Refresh the query list.");
-        if (requested && next.some(t => t.id === requested)) {
-          document.getElementById("tracked-queries")?.focus();
+        const response = await fetch(trackingApi, {signal: controller.signal});
+        if (!response.ok) throw Error();
+        const data = await response.json();
+        if (controller.signal.aborted) return;
+        if (data.target !== target) {
+          setTracks([]);
+          setError("The active database changed. Refresh this page.");
+          return;
         }
-      } catch { if (!controller.signal.aborted && generation === current) setError("Could not load tracked queries. Refresh to retry."); }
+        const next: Track[] = data.tracks;
+        const requested = next.find(track => track.id === requestedId);
+        setTracks(next);
+        setSelected(old => requested?.id ?? next.find(track => track.id === old)?.id ?? next[0]?.id ?? 0);
+        setError("");
+        if (requested) document.getElementById("tracked-queries")?.focus();
+      } catch {
+        if (!controller.signal.aborted) setError("Could not load tracked queries. Refresh to retry.");
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
     }
-    load();
-    window.addEventListener("tracking-updated", load);
-    return () => { controller.abort(); window.removeEventListener("tracking-updated", load); };
-  }, [target, onTracks]);
+    void load();
+    return () => controller.abort();
+  }, [target, requestedId]);
   useEffect(() => { if (selected) localStorage.setItem(storageKey, String(selected)); }, [selected, storageKey]);
   return <section id="tracked-queries" tabIndex={-1} className="min-w-0 space-y-4 rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
     <header>
-      <h2 className="font-semibold text-lg">Tracked queries</h2>
+      <h1 className="font-semibold text-lg">Tracked queries</h1>
       <p className="break-all text-slate-600 dark:text-slate-300">{targetLabel}</p>
     </header>
     {error && <p role="alert">{error}</p>}
+    {loading && !tracks.length && <p role="status">Loading tracked queries…</p>}
     {tracks.length ? <><label className="block">Investigation
       <select value={selected} onChange={e => setSelected(Number(e.target.value))}
         className="mt-1 block w-full max-w-lg rounded-md border bg-transparent p-2">{tracks.map(t => <option key={t.id} value={t.id}>
           {previews.get(trackingKey(t)) || "Query"} · {t.queryid.slice(-8)} · {t.userid}{t.toplevel ? "" : " · nested"}
         </option>)}</select></label>
       {selected > 0 && <TrackedInvestigation key={selected} id={selected}/>}</> :
-      <p>Choose Track query in the list to begin collecting a baseline.</p>}
+      !loading && !error && <p>Choose Track query in Monitor to begin collecting a baseline.</p>}
   </section>;
 }
 

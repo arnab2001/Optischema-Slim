@@ -1,12 +1,17 @@
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 
 import Home from "@/app/page";
-import QueriesPage from "@/app/queries/page";
+import TrackedQueriesPage from "@/app/tracked-queries/page";
 import DashboardPage from "@/app/dashboard/page";
 import HealthPage from "@/app/health/page";
 import SettingsPage from "@/app/settings/page";
 import SavedPage from "@/app/saved/page";
 import AnalyticsRedirect from "@/app/analytics/page";
+
+function QueriesRedirect() {
+  const {hash} = useLocation();
+  return <Navigate to={hash === "#tracked-queries" ? "/tracked-queries" : "/dashboard#query-explorer"} replace />;
+}
 
 export function App() {
   return (
@@ -14,7 +19,8 @@ export function App() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/dashboard" element={<DashboardPage />} />
-        <Route path="/queries" element={<QueriesPage />} />
+        <Route path="/tracked-queries" element={<TrackedQueriesPage />} />
+        <Route path="/queries" element={<QueriesRedirect />} />
         <Route path="/health" element={<HealthPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/saved" element={<SavedPage />} />

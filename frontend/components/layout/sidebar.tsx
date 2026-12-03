@@ -4,7 +4,6 @@ import { useAppStore } from "@/store/appStore";
 import { useConnectionStore } from "@/store/connectionStore";
 import {
     LayoutDashboard,
-    Search,
     BarChart3,
     Bookmark,
     Settings,
@@ -33,7 +32,7 @@ interface SavedConnection {
 
 const navItems = [
     { href: "/dashboard", label: "Monitor", icon: LayoutDashboard },
-    { href: "/queries", label: "Queries", icon: Search },
+    { href: "/tracked-queries", label: "Tracked queries", icon: Bookmark },
     { href: "/health", label: "Health", icon: BarChart3 },
     { href: "/settings", label: "Settings", icon: Settings },
 ];
