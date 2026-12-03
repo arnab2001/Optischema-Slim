@@ -18,6 +18,7 @@ services:
     environment:
       DATABASE_URL: postgresql://postgres:demo-fixture-only@postgres/optischema_outcome_demo
       POLLING_INTERVAL: "2"
+      OUTCOME_DEMO: "true"
     volumes:
       - outcome-history:/app/data
     ports:

@@ -7,6 +7,7 @@ if (typeof window !== 'undefined') {
 interface ConnectionState {
     isConnected: boolean;
     observationOnly: boolean;
+    outcomeDemo: boolean;
     connectionString: string | null;
     connectionStatus: 'idle' | 'connecting' | 'connected' | 'error';
     errorMessage: string | null;
@@ -22,6 +23,7 @@ interface ConnectionState {
 export const useConnectionStore = create<ConnectionState>((set) => ({
     isConnected: false,
     observationOnly: false,
+    outcomeDemo: false,
     connectionString: null,
     connectionStatus: 'idle',
     errorMessage: null,
@@ -40,7 +42,8 @@ export const useConnectionStore = create<ConnectionState>((set) => ({
                 set({
                     isConnected: data.connected,
                     connectionStatus: data.connected ? 'connected' : 'idle',
-                    observationOnly: Boolean(data.observation_only)
+                    observationOnly: Boolean(data.observation_only),
+                    outcomeDemo: Boolean(data.outcome_demo)
                 });
             }
         } catch {

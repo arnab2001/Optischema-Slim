@@ -5,6 +5,8 @@ Handles the single active database connection.
 
 import asyncio
 import logging
+import socket
+import ssl
 import asyncpg
 from asyncpg import Pool, Connection
 from typing import Optional, Dict, Any, Tuple
@@ -78,6 +80,7 @@ class ConnectionManager:
                 init=verify_pool_member,
                 min_size=2,
                 max_size=10,
+                timeout=15,
                 command_timeout=60,
                 server_settings={
                     'application_name': 'optischema_slim',
@@ -156,7 +159,20 @@ class ConnectionManager:
         except Exception as e:
             if pool is not None:
                 pool.terminate()
-            error_msg = "Connection failed. Check the host, port, credentials and TLS settings."
+            if isinstance(e, asyncpg.InvalidPasswordError):
+                error_msg = "PostgreSQL rejected the credentials. Check the user and password."
+            elif isinstance(e, asyncpg.InvalidCatalogNameError):
+                error_msg = "The database does not exist on that server. Check its name."
+            elif isinstance(e, ssl.SSLError):
+                error_msg = "TLS negotiation failed. Check the server certificate and connection TLS settings."
+            elif isinstance(e, socket.gaierror):
+                error_msg = "The OptiSchema server could not resolve that hostname. Check the host and DNS."
+            elif isinstance(e, TimeoutError):
+                error_msg = "The connection timed out. Check the port, firewall and network route from OptiSchema."
+            elif isinstance(e, OSError):
+                error_msg = "The OptiSchema server could not reach PostgreSQL. Check the host, port and network route."
+            else:
+                error_msg = "Connection failed. Check the host, port, credentials and TLS settings."
             logger.error("Failed to connect to database (%s)", type(e).__name__)
             return False, error_msg
 

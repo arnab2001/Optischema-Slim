@@ -84,6 +84,7 @@ async def get_status():
     return {
         "connected": is_healthy,
         "observation_only": settings.observation_only,
+        "outcome_demo": settings.outcome_demo,
         "current_config": {k: config[k] for k in ("host", "port", "database", "username", "ssl") if k in config} if config and is_healthy else None,
         "saved_connection_id": saved_connection_id,
         "connection_history": []  # For future implementation
@@ -230,7 +231,8 @@ async def get_extensions_status():
     """
     from services.extension_service import extension_service
     status = await extension_service.get_extensions_status()
-    return {"extensions": status}
+    config = connection_manager.get_connection_config() or {}
+    return {"extensions": status, "target_verified": bool(config.get("target_id"))}
 
 @router.post("/extension/enable/{name}")
 async def enable_extension(name: str):

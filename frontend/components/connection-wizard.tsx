@@ -25,7 +25,7 @@ export function ConnectionWizard({ onConnect }: ConnectionWizardProps) {
   const [ssl, setSsl] = useState(false);
 
   // Save connection options
-  const [saveConnection, setSaveConnection] = useState(true);
+  const [saveConnection, setSaveConnection] = useState(false);
   const [connectionName, setConnectionName] = useState("");
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [saveWarning, setSaveWarning] = useState<string | null>(null);
@@ -87,8 +87,6 @@ export function ConnectionWizard({ onConnect }: ConnectionWizardProps) {
         finalConnectionString += `${separator}sslmode=require`;
       }
 
-      // Log the constructed string for debugging (without password)
-      console.log("Constructed connection string:", finalConnectionString.replace(/:[^:]*@/, ":****@"));
     } else {
       // Normalize user-provided connection string
       finalConnectionString = normalizeConnectionString(finalConnectionString);
@@ -151,7 +149,7 @@ export function ConnectionWizard({ onConnect }: ConnectionWizardProps) {
               saveDb = url.pathname ? url.pathname.replace(/^\//, '').split('?')[0] : saveDb;
               saveSsl = normalizedStr.includes('sslmode=require') || saveSsl;
             } catch (e) {
-              console.warn('Could not parse connection string for saving:', e);
+              console.warn("Could not parse connection settings for saving.");
             }
           }
 
@@ -211,13 +209,15 @@ export function ConnectionWizard({ onConnect }: ConnectionWizardProps) {
           <Database className="w-6 h-6" />
         </div>
         <h2 className="text-xl font-bold text-slate-800">Connect to PostgreSQL</h2>
-        <p className="text-sm text-slate-500 mt-1">Enter your database credentials to get started</p>
+        <p className="text-sm text-slate-500 mt-1">Use a database reachable from the OptiSchema server.</p>
       </div>
 
       <div className="p-6">
         {/* Tabs */}
         <div className="flex p-1 bg-slate-100 rounded-lg mb-6">
           <button
+            type="button"
+            aria-pressed={mode === "manual"}
             onClick={() => setMode("manual")}
             className={`flex-1 py-2 text-sm font-medium rounded-md transition-all ${mode === "manual" ? "bg-white text-blue-600 shadow-sm" : "text-slate-500 hover:text-slate-700"
               }`}
@@ -225,6 +225,8 @@ export function ConnectionWizard({ onConnect }: ConnectionWizardProps) {
             Manual Entry
           </button>
           <button
+            type="button"
+            aria-pressed={mode === "string"}
             onClick={() => setMode("string")}
             className={`flex-1 py-2 text-sm font-medium rounded-md transition-all ${mode === "string" ? "bg-white text-blue-600 shadow-sm" : "text-slate-500 hover:text-slate-700"
               }`}
@@ -238,9 +240,10 @@ export function ConnectionWizard({ onConnect }: ConnectionWizardProps) {
             <>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-500 mb-1">Host</label>
+                  <label htmlFor="connect-host" className="block text-xs font-semibold text-slate-500 mb-1">Host</label>
                   <input
                     type="text"
+                    id="connect-host"
                     value={host}
                     onChange={(e) => setHost(e.target.value)}
                     className="w-full p-2 border border-slate-300 rounded text-sm focus:ring-2 focus:ring-blue-500 outline-none"
@@ -249,9 +252,10 @@ export function ConnectionWizard({ onConnect }: ConnectionWizardProps) {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-500 mb-1">Port</label>
+                  <label htmlFor="connect-port" className="block text-xs font-semibold text-slate-500 mb-1">Port</label>
                   <input
                     type="text"
+                    id="connect-port"
                     value={port}
                     onChange={(e) => setPort(e.target.value)}
                     className="w-full p-2 border border-slate-300 rounded text-sm focus:ring-2 focus:ring-blue-500 outline-none"
@@ -262,9 +266,10 @@ export function ConnectionWizard({ onConnect }: ConnectionWizardProps) {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-500 mb-1">Database Name</label>
+                <label htmlFor="connect-database" className="block text-xs font-semibold text-slate-500 mb-1">Database Name</label>
                 <input
                   type="text"
+                  id="connect-database"
                   value={database}
                   onChange={(e) => setDatabase(e.target.value)}
                   className="w-full p-2 border border-slate-300 rounded text-sm focus:ring-2 focus:ring-blue-500 outline-none"
@@ -275,9 +280,10 @@ export function ConnectionWizard({ onConnect }: ConnectionWizardProps) {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-500 mb-1">User</label>
+                  <label htmlFor="connect-user" className="block text-xs font-semibold text-slate-500 mb-1">User</label>
                   <input
                     type="text"
+                    id="connect-user"
                     value={user}
                     onChange={(e) => setUser(e.target.value)}
                     className="w-full p-2 border border-slate-300 rounded text-sm focus:ring-2 focus:ring-blue-500 outline-none"
@@ -286,9 +292,10 @@ export function ConnectionWizard({ onConnect }: ConnectionWizardProps) {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-500 mb-1">Password</label>
+                  <label htmlFor="connect-password" className="block text-xs font-semibold text-slate-500 mb-1">Password</label>
                   <input
                     type="password"
+                    id="connect-password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     className="w-full p-2 border border-slate-300 rounded text-sm focus:ring-2 focus:ring-blue-500 outline-none"
@@ -310,6 +317,7 @@ export function ConnectionWizard({ onConnect }: ConnectionWizardProps) {
                 <label className="relative inline-flex items-center cursor-pointer">
                   <input
                     type="checkbox"
+                    aria-label="Enable SSL"
                     checked={ssl || isRdsHost}
                     onChange={(e) => setSsl(e.target.checked)}
                     disabled={isRdsHost}
@@ -321,8 +329,9 @@ export function ConnectionWizard({ onConnect }: ConnectionWizardProps) {
             </>
           ) : (
             <div>
-              <label className="block text-xs font-semibold text-slate-500 mb-1">Connection String</label>
+              <label htmlFor="connect-connString" className="block text-xs font-semibold text-slate-500 mb-1">Connection String</label>
               <textarea
+                id="connect-connString"
                 value={connString}
                 onChange={(e) => setConnString(e.target.value)}
                 className="w-full p-3 border border-slate-300 rounded text-sm font-mono focus:ring-2 focus:ring-blue-500 outline-none h-32 resize-none"
@@ -342,6 +351,7 @@ export function ConnectionWizard({ onConnect }: ConnectionWizardProps) {
               <label className="relative inline-flex items-center cursor-pointer">
                 <input
                   type="checkbox"
+                  aria-label="Save this connection"
                   checked={saveConnection}
                   onChange={(e) => setSaveConnection(e.target.checked)}
                   className="sr-only peer"
@@ -349,11 +359,13 @@ export function ConnectionWizard({ onConnect }: ConnectionWizardProps) {
                 <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-slate-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-slate-600"></div>
               </label>
             </div>
+            <p className="text-xs text-slate-500">Credentials stay in memory for this run unless you save this connection.</p>
             {saveConnection && (
               <div className="mt-3">
-                <label className="block text-xs font-semibold text-slate-500 mb-1">Connection Name</label>
+                <label htmlFor="connect-connectionName" className="block text-xs font-semibold text-slate-500 mb-1">Connection Name</label>
                 <input
                   type="text"
+                  id="connect-connectionName"
                   value={connectionName}
                   onChange={(e) => setConnectionName(e.target.value)}
                   className="w-full p-2 border border-slate-300 rounded text-sm focus:ring-2 focus:ring-slate-500 outline-none"
@@ -365,7 +377,7 @@ export function ConnectionWizard({ onConnect }: ConnectionWizardProps) {
           </div>
 
           {error && (
-            <div className="p-3 bg-red-50 text-red-600 text-sm rounded flex items-start gap-2">
+            <div role="alert" className="p-3 bg-red-50 text-red-600 text-sm rounded flex items-start gap-2">
               <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
               <span>{error}</span>
             </div>
@@ -385,17 +397,7 @@ export function ConnectionWizard({ onConnect }: ConnectionWizardProps) {
             </div>
           )}
 
-          {/* Read-Only Toggle */}
-          <div className="flex items-center justify-between px-1">
-            <div className="flex flex-col">
-              <span className="text-sm font-medium text-slate-700">Read-Only Mode</span>
-              <span className="text-xs text-slate-500">Prevent accidental writes (INSERT, UPDATE, DELETE)</span>
-            </div>
-            <label className="relative inline-flex items-center cursor-pointer">
-              <input type="checkbox" className="sr-only peer" />
-              <div className="w-9 h-5 bg-slate-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"></div>
-            </label>
-          </div>
+          <p className="text-xs text-slate-500">For a shared database, use a dedicated PostgreSQL monitoring role.</p>
 
           <button
             type="submit"

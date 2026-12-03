@@ -1,5 +1,7 @@
 import logging
 import re
+
+import asyncpg
 from typing import Dict, Any, List, Optional
 from connection_manager import connection_manager
 
@@ -35,7 +37,9 @@ class ExtensionService:
 
         async with pool.acquire() as conn:
             # 1. Get shared_preload_libraries
-            preload_libs = await conn.fetchval("SHOW shared_preload_libraries")
+            preload_libs = await conn.fetchval(
+                "SELECT setting FROM pg_catalog.pg_settings WHERE name = 'shared_preload_libraries'"
+            )
             preload_list = [lib.strip() for lib in preload_libs.split(',')] if preload_libs else []
 
             # 2. Get available extensions info
@@ -72,7 +76,16 @@ class ExtensionService:
                 
                 # Special case: pg_stat_statements MUST be preloaded
                 requires_preload = name == "pg_stat_statements"
-                preload_missing = requires_preload and not is_preloaded
+                preload_missing = requires_preload and preload_libs is not None and not is_preloaded
+                stats_read_error = None
+                if requires_preload and is_enabled and not preload_missing:
+                    try:
+                        await conn.fetchval("SELECT 1 FROM pg_stat_statements LIMIT 1")
+                        is_preloaded = True
+                    except asyncpg.ObjectNotInPrerequisiteStateError:
+                        preload_missing = True
+                    except (asyncpg.InsufficientPrivilegeError, asyncpg.UndefinedTableError):
+                        stats_read_error = "Ask your DBA to make pg_stat_statements readable by the monitoring role."
 
                 remediation = None
                 if not is_available:
@@ -87,6 +100,8 @@ class ExtensionService:
                         remediation = "Add 'pg_stat_statements' to 'shared_preload_libraries' in postgresql.conf and restart Postgres."
                     else:
                         remediation = "Consult your provider docs for enabling 'shared_preload_libraries' for pg_stat_statements."
+                elif stats_read_error:
+                    remediation = stats_read_error
                 elif not is_enabled and not has_create_permissions:
                     remediation = f"Ask your DBA to run: CREATE EXTENSION {name};"
 
@@ -97,6 +112,7 @@ class ExtensionService:
                     "preloaded": is_preloaded,
                     "requires_preload": requires_preload,
                     "preload_missing": preload_missing,
+                    "readable": stats_read_error is None,
                     "version": installed_map.get(name) or (available_map.get(name)['default_version'] if is_available else None),
                     "description": available_map.get(name)['comment'] if is_available else "Not available on this PostgreSQL instance",
                     "remediation": remediation,

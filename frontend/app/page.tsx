@@ -2,70 +2,60 @@ import { useConnectionStore } from "@/store/connectionStore";
 import { ConnectionWizard } from "@/components/connection-wizard";
 import { ExtensionCheck } from "@/components/extension-check";
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 
 export default function Home() {
-  const { isConnected, connectionString, disconnect, syncStatus } = useConnectionStore();
-  const navigate = useNavigate();
-  const [step, setStep] = useState<"connect" | "check">("connect");
+  const { isConnected, observationOnly, outcomeDemo, syncStatus } = useConnectionStore();
+  const [loading, setLoading] = useState(true);
+  const [showForm, setShowForm] = useState(false);
 
-  // Check backend connection status on mount (e.g. for Quickstart Demo)
   useEffect(() => {
-    syncStatus();
+    void syncStatus().finally(() => setLoading(false));
   }, [syncStatus]);
 
-  // If already connected with a saved connection string, skip to extension check
-  useEffect(() => {
-    if (isConnected) {
-      setStep("check");
-    } else {
-      setStep("connect");
-    }
-  }, [isConnected, connectionString]);
-
-  const handleConnected = () => {
-    setStep("check");
-  };
-
-  const handleCheckComplete = () => {
-    navigate("/dashboard");
-  };
-
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 flex flex-col justify-center py-12 px-4">
-      <div className="max-w-md mx-auto w-full">
-        {/* Branding */}
-        <div className="text-center mb-8">
-          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center mx-auto mb-4 shadow-lg shadow-blue-500/25">
-            <svg className="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4" />
-            </svg>
-          </div>
-          <h1 className="text-3xl font-bold text-slate-900 tracking-tight">
-            OptiSchema<span className="text-blue-600">Slim</span>
-          </h1>
-          <p className="mt-2 text-slate-500">
-            AI-powered PostgreSQL optimization
-          </p>
-        </div>
+    <main className="flex min-h-screen flex-col justify-center bg-slate-50 px-4 py-10 text-slate-900">
+      <div className="mx-auto w-full max-w-md space-y-5">
+        <header>
+          <h1 className="text-3xl font-semibold tracking-tight">OptiSchema Slim</h1>
+          <p className="mt-2 text-sm text-slate-600">Find costly PostgreSQL queries and measure what changed after a deploy.</p>
+        </header>
 
-        {/* Connection Flow */}
-        {step === "connect" && <ConnectionWizard onConnect={handleConnected} />}
-        {step === "check" && (
-          <ExtensionCheck
-            onComplete={handleCheckComplete}
-            onBack={() => {
-              disconnect();
-              setStep("connect");
-            }}
-          />
-        )}
+        {loading ? <p role="status" className="text-sm text-slate-600">Checking database connection…</p> : <>
+          {outcomeDemo && (
+            <section className="rounded-xl border border-slate-200 bg-white p-5">
+              <h2 className="font-semibold">Seeded PostgreSQL demo</h2>
+              <p className="mt-1 text-sm text-slate-600">Compare a query before and after an index change. The demo uses disposable data and needs no AI key.</p>
+              <Link to="/tracked-queries" className="mt-4 inline-flex rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">
+                Open seeded comparison
+              </Link>
+            </section>
+          )}
 
-        {/* Footer */}
-        <p className="text-center text-xs text-slate-400 mt-8">
-          Your data stays local. Privacy-first by design.
-        </p>
+          {isConnected && !showForm && (
+            <ExtensionCheck onBack={observationOnly || outcomeDemo ? undefined : () => setShowForm(true)} />
+          )}
+
+          {!isConnected && !showForm && !observationOnly && !outcomeDemo && (
+            <section className="rounded-xl border border-slate-200 bg-white p-5">
+              <h2 className="font-semibold">Try the seeded demo</h2>
+              <p className="mt-1 text-sm text-slate-600">See a saved before/after result with disposable PostgreSQL data. The demo needs no database credentials or AI key.</p>
+              <a href="https://github.com/arnab2001/Optischema-Slim/blob/HEAD/demo/query-outcome.md" className="mt-3 inline-block text-sm font-medium text-blue-700 underline">
+                Seeded demo quickstart
+              </a>
+            </section>
+          )}
+
+          {(!isConnected || showForm) && !observationOnly && !outcomeDemo && (
+            <ConnectionWizard onConnect={() => setShowForm(false)} />
+          )}
+          {!isConnected && observationOnly && (
+            <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm">
+              PostgreSQL is disconnected. Set DATABASE_URL for the OptiSchema process and restart it to reconnect in observation-only mode.
+            </p>
+          )}
+        </>}
       </div>
-    </div>
+    </main>
   );
 }

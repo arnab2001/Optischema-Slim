@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     backend_port: int = Field(default=8080, env="BACKEND_PORT")
     backend_reload: bool = Field(default=True, env="BACKEND_RELOAD")
     observation_only: bool = False
+    outcome_demo: bool = False
     database_url: Optional[str] = Field(default=None, env="DATABASE_URL")
     
     # Environment Configuration

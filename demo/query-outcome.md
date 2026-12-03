@@ -1,14 +1,15 @@
 # Measure one PostgreSQL change
 
-## Seeded image quickstart
+## Seeded demo quickstart
 
-From the checkout matching the release candidate, set `OPTISCHEMA_IMAGE` to its versioned image tag or digest. For a developer build, use `docker build -t optischema-slim:alpha-candidate .` and set the variable to `optischema-slim:alpha-candidate`. Then run:
+From the repository checkout, build and start the demo:
 
 ```sh
-OPTISCHEMA_IMAGE=optischema-slim:alpha-candidate docker compose -f docker-compose.outcome.yml up -d
+docker build -t optischema-slim:alpha-candidate . && \
+  OPTISCHEMA_IMAGE=optischema-slim:alpha-candidate docker compose -f docker-compose.outcome.yml up -d
 ```
 
-Open `http://127.0.0.1:8452/tracked-queries`. After the seed service collects both windows, **Tracked queries** shows the indexed workload report. The Compose project uses two dedicated volumes and publishes only the app on loopback. To replay with fresh fixture history, run the same Compose command with `down -v` before starting it again. This deletes the two outcome-demo volumes and their evidence.
+Open `http://127.0.0.1:8452` and choose **Open seeded comparison**. Allow about a minute for the seed service to collect both windows. The `add_index` report shows the indexed workload. The Compose project uses two dedicated volumes and publishes only the app on loopback. To replay with fresh fixture history, run the same Compose command with `down -v` before starting it again. This deletes the two outcome-demo volumes and their evidence.
 
 ## Local validation fixture
 
