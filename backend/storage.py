@@ -40,6 +40,8 @@ async def init_db():
         await db.execute("""CREATE TABLE IF NOT EXISTS query_samples (
             track_id INTEGER NOT NULL, at REAL NOT NULL, member TEXT, epoch TEXT,
             calls INTEGER, execution_ms REAL, reason TEXT, PRIMARY KEY(track_id,at))""")
+        await db.execute("""CREATE TABLE IF NOT EXISTS tracked_changes (
+            track_id INTEGER PRIMARY KEY, payload TEXT NOT NULL)""")
         # Optimize for local development (faster writes, acceptable risk for local-only tool)
         await db.execute("PRAGMA synchronous=NORMAL")
         

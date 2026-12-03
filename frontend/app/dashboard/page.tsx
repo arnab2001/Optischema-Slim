@@ -4,6 +4,7 @@ import { AppShell } from "@/components/layout/app-shell";
 import { useConnectionStore } from "@/store/connectionStore";
 import { useEffect, useState } from "react";
 // import { FilterBar } from "@/components/dashboard/filter-bar"; 
+import { TrackingPanel } from "@/components/dashboard/tracking-panel";
 import { QueryGrid } from "@/components/dashboard/query-grid";
 import { InspectorSheet } from "@/components/inspector/inspector-sheet";
 import { useAppStore } from "@/store/appStore";
@@ -301,6 +302,7 @@ export default function DashboardPage() {
 
         {/* Query Grid */}
         <p role="status">{isConnected && [target, notice, trackingMessage].filter(Boolean).join(" · ")}</p>
+        {isConnected && target && <TrackingPanel key={target} target={target}/>}
         <QueryGrid onTrack={trackQuery}
           metrics={filteredMetrics}
           totalDbTime={totalDbTime}

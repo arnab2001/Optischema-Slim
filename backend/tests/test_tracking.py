@@ -20,3 +20,9 @@ async def test_duplicate_sample(tmp_path, monkeypatch):
     await store_samples([sample, sample])
     async with aiosqlite.connect(storage.DB_PATH) as db:
         assert await (await db.execute("SELECT count(*) FROM query_samples")).fetchone() == (1,)
+
+def test_invalid_change_window():
+    from routers.tracking import Change
+    from pydantic import ValidationError
+    with pytest.raises(ValidationError):
+        Change(reference="migration", deployed=100, before_start=1, before_end=101, after_start=102, after_end=104)
