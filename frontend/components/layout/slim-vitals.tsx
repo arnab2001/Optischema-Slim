@@ -75,12 +75,12 @@ export function SlimVitals() {
     return (
         <div className="hidden md:flex items-center gap-6 px-4 py-1.5 rounded-full bg-slate-100/50 dark:bg-slate-800/50 border border-slate-200/50 dark:border-slate-700/50">
             {/* QPS */}
-            <div className="flex items-center gap-1.5" title="Queries Per Second">
+            <div className="flex items-center gap-1.5" title="Average rate since statistics reset or server start. Uses query calls, with transaction counts as a fallback.">
                 <Zap className="w-3.5 h-3.5 text-blue-500" />
                 <span className={`text-xs font-bold tabular-nums ${isDark ? "text-slate-200" : "text-slate-700"}`}>
-                    {vitals.qps.value?.toFixed(1) || "0.0"}
+                    {vitals.qps.status === "ok" && vitals.qps.value != null ? vitals.qps.value.toFixed(1) : "–"}
                 </span>
-                <span className="text-[10px] font-medium text-slate-500 uppercase">qps</span>
+                <span className="text-[10px] font-medium text-slate-500 uppercase">avg /s</span>
             </div>
 
             <div className="w-px h-3 bg-slate-300 dark:bg-slate-600" />

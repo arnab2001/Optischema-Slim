@@ -125,7 +125,7 @@ class MetricService:
         pool = await connection_manager.get_pool()
         if not pool:
             logger.warning("No active database connection")
-            return {"metrics": [], "total_count": 0}
+            return {"metrics": [], "total_count": 0, "metrics_available": False, "notice": "Connect a database to load query statistics."}
         
         from services.tracking import IDENTITY_NOTICE, target_id, target_name
         target = {"target": target_id(pool), "target_label": target_name()}
@@ -143,7 +143,7 @@ class MetricService:
                 """)
                 
                 if not enabled:
-                    return {**target, "metrics": [], "total_count": 0, "notice": "Ask your DBA to enable pg_stat_statements in this database."}
+                    return {**target, "metrics": [], "total_count": 0, "metrics_available": False, "notice": "Ask your DBA to enable pg_stat_statements in this database."}
                 
                 full_visibility = await conn.fetchval("SELECT pg_has_role(current_user, 'pg_read_all_stats', 'USAGE')")
                 # Build version-aware SQL
@@ -167,6 +167,7 @@ class MetricService:
                 return {
                     "metrics": [dict(row, tracking_preview=tracking_preview(row["query"])) for row in rows],
                     "total_count": total_count,
+                    "metrics_available": True,
                     **target,
                     "notice": " ".join(filter(None, (
                         None if target["target"] else IDENTITY_NOTICE,
@@ -176,7 +177,7 @@ class MetricService:
                 
         except Exception as e:
             logger.warning("Statistics unavailable (%s)", type(e).__name__)
-            return {**target, "metrics": [], "total_count": 0, "notice": "Check pg_stat_statements preload, version and read permissions with your DBA."}
+            return {**target, "metrics": [], "total_count": 0, "metrics_available": False, "notice": "Check pg_stat_statements preload, version and read permissions with your DBA."}
 
     async def fetch_vitals(self) -> Dict[str, Any]:
         """

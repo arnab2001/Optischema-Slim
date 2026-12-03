@@ -99,18 +99,17 @@ export function QueryGrid({
         );
     }
 
-    const SortableHeader = ({ field, label }: { field: SortField; label: string }) => (
-        <th
-            onClick={() => handleSort(field)}
-            className={`px-4 py-3 text-right cursor-pointer hover:bg-opacity-50 ${sortField === field
-                ? isDark ? "text-blue-400" : "text-blue-600"
-                : ""
-                }`}
-        >
-            <div className="flex items-center justify-end gap-1">
+    const renderSortHeader = (field: SortField, label: string) => (
+        <th scope="col"
+            aria-sort={sortField === field ? (sortDir === "desc" ? "descending" : "ascending") : undefined}
+            className="px-4 py-3 text-right">
+            <button type="button" onClick={() => handleSort(field)}
+                className={`inline-flex items-center gap-1 rounded focus-visible:outline focus-visible:outline-2 ${sortField === field
+                    ? isDark ? "text-blue-400" : "text-blue-700"
+                    : ""}`}>
                 {label}
-                <ArrowUpDown className="w-3 h-3" />
-            </div>
+                <ArrowUpDown className="h-3 w-3" aria-hidden="true" />
+            </button>
         </th>
     );
 
@@ -123,20 +122,21 @@ export function QueryGrid({
                         <tr className={`text-[10px] uppercase tracking-widest font-bold ${isDark ? "text-slate-500 border-b border-slate-700" : "text-slate-400 border-b border-slate-100"
                             }`}>
                             <th className="px-6 py-4 text-left">Query Source</th>
-                            <th className="px-6 py-4 text-center w-16">Health</th>
-                            <th className="px-6 py-4 text-left w-48">Resource Impact (%)</th>
-                            <SortableHeader field="calls" label="Calls" />
-                            <SortableHeader field="mean_time" label="Latency" />
-                            <SortableHeader field="total_time" label="Total Time" />
+                            <th className="px-6 py-4 text-right whitespace-nowrap">Cache hit</th>
+                            <th className="px-6 py-4 text-left w-48">Share of sampled query time</th>
+                            {renderSortHeader("calls", "Calls")}
+                            {renderSortHeader("mean_time", "Mean execution time")}
+                            {renderSortHeader("total_time", "Total time")}
                             <th className={`sticky right-0 z-10 whitespace-nowrap border-l px-3 py-4 text-right ${isDark
                                 ? "border-slate-700 bg-slate-900" : "border-slate-200 bg-slate-50"}`}>Tracking</th>
                         </tr>
                     </thead>
                     <tbody className={`divide-y ${isDark ? "divide-slate-700/50" : "divide-slate-100"}`}>
                         {sortedMetrics.map((m, idx) => {
-                            const impactPercent = totalDbTime > 0
-                                ? (m.total_time / totalDbTime) * 100
-                                : 0;
+                            const impactPercent = totalDbTime > 0 ? (m.total_time / totalDbTime) * 100 : null;
+                            const hits = m.shared_blks_hit ?? 0;
+                            const accesses = hits + (m.shared_blks_read ?? 0);
+                            const hitRatio = accesses > 0 ? hits / accesses * 100 : null;
 
                             return (
                                 <tr
@@ -158,42 +158,11 @@ export function QueryGrid({
                                             {m.query.slice(0, 100)}{m.query.length > 100 ? "…" : ""}
                                         </button>
                                     </td>
-                                    <td className="px-6 py-5">
-                                        {(() => {
-                                            const hits = m.shared_blks_hit || 0;
-                                            const reads = m.shared_blks_read || 0;
-                                            const total = hits + reads;
-                                            const ratio = total > 0 ? (hits / total) * 100 : 0;
-
-                                            let color = "bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.5)]";
-                                            if (ratio > 99) color = "bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.3)]";
-                                            else if (ratio > 90) color = "bg-yellow-500 shadow-[0_0_8px_rgba(234,179,8,0.3)]";
-
-                                            return (
-                                                <div className="flex justify-center" title={`Cache Hit Ratio: ${ratio.toFixed(1)}%`}>
-                                                    <div className={`w-2 h-2 rounded-full ${color}`} />
-                                                </div>
-                                            );
-                                        })()}
+                                    <td className="px-6 py-5 text-right tabular-nums text-xs">
+                                        {hitRatio == null ? <abbr title="No shared block accesses recorded">N/A</abbr> : `${hitRatio.toFixed(1)}%`}
                                     </td>
-                                    <td className="px-6 py-5">
-                                        <div className="flex items-center gap-3">
-                                            <div className={`flex-1 h-1.5 rounded-full overflow-hidden ${isDark ? "bg-slate-700" : "bg-slate-100"
-                                                }`}>
-                                                <div
-                                                    className={`h-full rounded-full transition-all duration-1000 ${impactPercent > 20
-                                                        ? "bg-red-500"
-                                                        : impactPercent > 5
-                                                            ? "bg-amber-500"
-                                                            : "bg-blue-500"
-                                                        }`}
-                                                    style={{ width: `${Math.min(impactPercent, 100)}%` }}
-                                                />
-                                            </div>
-                                            <span className={`text-[10px] font-bold min-w-[32px] ${isDark ? "text-slate-400" : "text-slate-500"}`}>
-                                                {impactPercent.toFixed(1)}%
-                                            </span>
-                                        </div>
+                                    <td className="px-6 py-5 tabular-nums text-xs">
+                                        {impactPercent == null ? <abbr title="No time recorded in the query sample">N/A</abbr> : `${impactPercent.toFixed(1)}%`}
                                     </td>
                                     <td className={`px-6 py-5 text-right tabular-nums text-xs ${isDark ? "text-slate-300" : "text-slate-600"
                                         }`}>

@@ -35,7 +35,7 @@ export default function DashboardPage() {
     return false;
   });
 
-  const { metrics, loading, totalCount, target, targetLabel, notice, refresh: fetchData } = useQueryMetrics(sampleSize, includeSystem);
+  const { metrics, loading, totalCount, target, targetLabel, notice, lastSuccess, refreshFailed, refresh: fetchData } = useQueryMetrics(sampleSize, includeSystem);
 
   const [trackingMessage, setTrackingMessage] = useState("");
 
@@ -231,17 +231,6 @@ export default function DashboardPage() {
                 {[25, 50, 100].map(s => <option key={s} value={s}>Top {s}</option>)}
               </select>
 
-              <button
-                onClick={fetchData}
-                className={`h-7 w-7 flex items-center justify-center rounded-md border transition-colors ${isDark ? "bg-slate-700 border-slate-600 text-slate-400 hover:text-white" : "bg-white border-slate-200 text-slate-500 hover:text-blue-600"
-                  }`}
-                title="Refresh Data"
-              >
-                <svg className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                </svg>
-              </button>
-
               {!observationOnly && <button
                 onClick={handleReset}
                 title="Reset Statistics"
@@ -257,7 +246,15 @@ export default function DashboardPage() {
         </div>
 
         {/* Query Grid */}
-        <p role="status">{isConnected && [notice, trackingMessage].filter(Boolean).join(" · ")}</p>
+        {isConnected && (
+          <div role="status" className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-slate-600 dark:text-slate-300">
+            {refreshFailed && <strong className="text-amber-800 dark:text-amber-300">{lastSuccess ? "Stale query statistics" : "Query statistics unavailable"}</strong>}
+            {lastSuccess && <span>Last successful query refresh <time dateTime={lastSuccess.toISOString()}>{lastSuccess.toLocaleTimeString()}</time></span>}
+            {loading && <span>Refreshing query statistics…</span>}
+            {notice && <span>{notice}</span>}
+            {trackingMessage && <span>{trackingMessage}</span>}
+          </div>
+        )}
         <QueryGrid onTrack={trackQuery} trackedKeys={trackedKeys}
           metrics={filteredMetrics}
           totalDbTime={totalDbTime}

@@ -3,48 +3,16 @@
 import { useAppStore } from "@/store/appStore";
 import {
     RefreshCw,
-    Play,
     Pause,
     Sun,
-    Moon,
-    Clock
+    Moon
 } from "lucide-react";
-import { useEffect, useState } from "react";
 import { SlimVitals } from "./slim-vitals";
 
 export function TopBar() {
-    const { isLiveMode, setLiveMode, lastUpdated, setLastUpdated, theme, toggleTheme } = useAppStore();
-    const [timeAgo, setTimeAgo] = useState("");
-
-    // Calculate time ago
-    useEffect(() => {
-        const updateTimeAgo = () => {
-            if (!lastUpdated) {
-                setTimeAgo("");
-                return;
-            }
-
-            const seconds = Math.floor((Date.now() - new Date(lastUpdated).getTime()) / 1000);
-
-            if (seconds < 5) {
-                setTimeAgo("just now");
-            } else if (seconds < 60) {
-                setTimeAgo(`${seconds}s ago`);
-            } else if (seconds < 3600) {
-                setTimeAgo(`${Math.floor(seconds / 60)}m ago`);
-            } else {
-                setTimeAgo(`${Math.floor(seconds / 3600)}h ago`);
-            }
-        };
-
-        updateTimeAgo();
-        const interval = setInterval(updateTimeAgo, 5000);
-        return () => clearInterval(interval);
-    }, [lastUpdated]);
+    const { isLiveMode, setLiveMode, theme, toggleTheme } = useAppStore();
 
     const handleRefresh = () => {
-        setLastUpdated(new Date());
-        // Emit a custom event that dashboard can listen to
         window.dispatchEvent(new CustomEvent("optischema:refresh"));
     };
 
@@ -57,6 +25,9 @@ export function TopBar() {
             <div className="flex items-center gap-4">
                 <button
                     onClick={() => setLiveMode(!isLiveMode)}
+                    aria-label="Automatic metric refresh"
+                    aria-pressed={isLiveMode}
+                    title="Toggle automatic metric refresh"
                     className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${isLiveMode
                         ? "bg-green-100 text-green-700 hover:bg-green-200"
                         : isDark
@@ -67,7 +38,7 @@ export function TopBar() {
                     {isLiveMode ? (
                         <>
                             <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-                            Live
+                            Auto refresh
                         </>
                     ) : (
                         <>
@@ -78,14 +49,6 @@ export function TopBar() {
                 </button>
 
                 <SlimVitals />
-
-                {lastUpdated && (
-                    <div className={`flex items-center gap-1.5 text-xs ${isDark ? "text-slate-400" : "text-slate-500"
-                        }`}>
-                        <Clock className="w-3.5 h-3.5" />
-                        <span>Updated {timeAgo}</span>
-                    </div>
-                )}
             </div>
 
             {/* Right: Actions */}

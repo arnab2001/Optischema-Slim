@@ -13,8 +13,6 @@ interface AppState {
     setLiveMode: (value: boolean) => void;
 
     // Last updated
-    lastUpdated: Date | null;
-    setLastUpdated: (date: Date) => void;
 
     // Theme
     theme: "light" | "dark";
@@ -38,8 +36,6 @@ export const useAppStore = create<AppState>()(
             setLiveMode: (value) => set({ isLiveMode: value }),
 
             // Last updated
-            lastUpdated: null,
-            setLastUpdated: (date) => set({ lastUpdated: date }),
 
             // Theme
             theme: "light",

@@ -38,7 +38,7 @@ export function ChartsRow({ metrics }: ChartsRowProps) {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {/* Chart A: Latency Buckets */}
             <div className={cardClass}>
-                <h3 className={titleClass}>Latency Distribution</h3>
+                <h3 className={titleClass}>Queries by mean execution time</h3>
                 <div className="h-48 w-full">
                     <ResponsiveContainer width="100%" height="100%">
                         <BarChart data={stats.latencyHistogram}>
@@ -77,7 +77,7 @@ export function ChartsRow({ metrics }: ChartsRowProps) {
 
             {/* Chart B: Load Split */}
             <div className={cardClass}>
-                <h3 className={titleClass}>Load Split (Read vs Write)</h3>
+                <h3 className={titleClass}>Sampled calls by statement type</h3>
                 <div className="h-48 w-full">
                     <ResponsiveContainer width="100%" height="100%">
                         <PieChart>
@@ -115,7 +115,7 @@ export function ChartsRow({ metrics }: ChartsRowProps) {
 
             {/* Chart C: Time Consumed */}
             <div className={cardClass}>
-                <h3 className={titleClass}>Top Tables by Time</h3>
+                <h3 className={titleClass}>Sampled time by first relation (estimate)</h3>
                 <div className="h-48 w-full overflow-y-auto pr-2">
                     {stats.timeConsumed.length > 0 ? (
                         <div className="space-y-3">

@@ -11,12 +11,14 @@ type Metrics = {
   target: string;
   targetLabel: string;
   notice: string;
+  lastSuccess: Date | null;
+  refreshFailed: boolean;
 };
-const empty: Metrics = { metrics: [], totalCount: 0, target: "", targetLabel: "", notice: "" };
+const empty: Metrics = { metrics: [], totalCount: 0, target: "", targetLabel: "", notice: "", lastSuccess: null, refreshFailed: false };
 
 export function useQueryMetrics(sampleSize = 50, includeSystem = false) {
   const isConnected = useConnectionStore(state => state.isConnected);
-  const { isLiveMode, setLastUpdated } = useAppStore();
+  const isLiveMode = useAppStore(state => state.isLiveMode);
   const [data, setData] = useState(empty);
   const [loading, setLoading] = useState(false);
   const request = useRef<AbortController | null>(null);
@@ -35,24 +37,39 @@ export function useQueryMetrics(sampleSize = 50, includeSystem = false) {
       const response = await fetch(queryMetricsApi + "/api/metrics/?" + params, {signal: controller.signal});
       if (!response.ok) throw new Error("Could not fetch query metrics.");
       const result = await response.json();
-      if (!controller.signal.aborted) {
-        setData({
-          metrics: result.metrics || [],
-          totalCount: result.total_count || 0,
+      if (controller.signal.aborted) return;
+      if (result.metrics_available === false) {
+        setData(current => ({
+          ...(result.target && current.target === result.target ? current : empty),
           target: result.target || "",
           targetLabel: result.target_label || "",
-          notice: result.notice || "",
-        });
-        setLastUpdated(new Date());
+          notice: result.notice || "Query statistics are unavailable.",
+          refreshFailed: true,
+        }));
+        return;
       }
+      setData({
+        metrics: result.metrics || [],
+        totalCount: result.total_count || 0,
+        target: result.target || "",
+        targetLabel: result.target_label || "",
+        notice: result.notice || "",
+        lastSuccess: new Date(),
+        refreshFailed: false,
+      });
     } catch {
-      if (!controller.signal.aborted) setData(current => ({...current, notice: "Could not refresh query metrics. Refresh to retry."}));
+      if (!controller.signal.aborted) setData(current => ({...current, notice: "Could not refresh query metrics. Refresh to retry.", refreshFailed: true}));
     } finally {
       if (!controller.signal.aborted) setLoading(false);
     }
-  }, [isConnected, sampleSize, includeSystem, setLastUpdated]);
+  }, [isConnected, sampleSize, includeSystem]);
 
   useEffect(() => {
+    if (!isConnected) {
+      setData(empty);
+      setLoading(false);
+      return;
+    }
     void refresh();
     window.addEventListener("optischema:refresh", refresh);
     const timer = isLiveMode && isConnected ? setInterval(refresh, 30000) : undefined;
