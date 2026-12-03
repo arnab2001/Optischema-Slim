@@ -27,6 +27,7 @@ export function ConnectionWizard({ onConnect }: ConnectionWizardProps) {
   // Save connection options
   const [saveConnection, setSaveConnection] = useState(false);
   const [connectionName, setConnectionName] = useState("");
+  const shouldSave = mode === "manual" && saveConnection && connectionName.trim() !== "";
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [saveWarning, setSaveWarning] = useState<string | null>(null);
 
@@ -86,7 +87,6 @@ export function ConnectionWizard({ onConnect }: ConnectionWizardProps) {
         const separator = finalConnectionString.includes("?") ? "&" : "?";
         finalConnectionString += `${separator}sslmode=require`;
       }
-
     } else {
       // Normalize user-provided connection string
       finalConnectionString = normalizeConnectionString(finalConnectionString);
@@ -126,45 +126,20 @@ export function ConnectionWizard({ onConnect }: ConnectionWizardProps) {
       setConnectionString(finalConnectionString);
       setConnectionStatus("connected");
 
-      // Save connection if checkbox is checked and name is provided
-      if (saveConnection && connectionName.trim()) {
+      if (shouldSave) {
         try {
-          // Extract connection details for saving
-          let saveHost = host.trim();
-          let savePort = port.trim();
-          let saveDb = database;
-          let saveUser = user;
-          let savePass = password;
-          let saveSsl = ssl || isRdsHost;
-
-          // If using connection string mode, parse it
-          if (mode === "string" && finalConnectionString) {
-            try {
-              const normalizedStr = finalConnectionString.replace(/^postgres:\/\//, 'postgresql://');
-              const url = new URL(normalizedStr);
-              saveHost = url.hostname || saveHost;
-              savePort = url.port || '5432';
-              saveUser = url.username ? decodeURIComponent(url.username) : saveUser;
-              savePass = url.password ? decodeURIComponent(url.password) : savePass;
-              saveDb = url.pathname ? url.pathname.replace(/^\//, '').split('?')[0] : saveDb;
-              saveSsl = normalizedStr.includes('sslmode=require') || saveSsl;
-            } catch (e) {
-              console.warn("Could not parse connection settings for saving.");
-            }
-          }
-
           const apiUrl = import.meta.env.VITE_API_URL || "";
           const saveRes = await fetch(`${apiUrl}/api/connection/save`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               name: connectionName.trim(),
-              host: saveHost,
-              port: savePort,
-              database: saveDb,
-              username: saveUser,
-              password: savePass,
-              ssl: saveSsl
+              host: host.trim(),
+              port: port.trim(),
+              database,
+              username: user,
+              password,
+              ssl: ssl || isRdsHost
             }),
           });
 
@@ -342,7 +317,7 @@ export function ConnectionWizard({ onConnect }: ConnectionWizardProps) {
           )}
 
           {/* Save Connection Option */}
-          <div className="p-4 bg-slate-50 rounded-lg border border-slate-200">
+          {mode === "manual" ? <div className="p-4 bg-slate-50 rounded-lg border border-slate-200">
             <div className="flex items-center justify-between mb-2">
               <div className="flex items-center gap-2">
                 <Star className={`w-4 h-4 ${saveConnection ? 'text-slate-600 fill-slate-600' : 'text-slate-400'}`} />
@@ -374,7 +349,9 @@ export function ConnectionWizard({ onConnect }: ConnectionWizardProps) {
                 <p className="text-xs text-slate-500 mt-1">Give this connection a name to easily switch between databases later</p>
               </div>
             )}
-          </div>
+          </div> : <p className="text-xs text-slate-500">
+            Pasted URLs stay in memory for this run, with their TLS and connection options intact.
+          </p>}
 
           {error && (
             <div role="alert" className="p-3 bg-red-50 text-red-600 text-sm rounded flex items-start gap-2">
@@ -409,7 +386,7 @@ export function ConnectionWizard({ onConnect }: ConnectionWizardProps) {
                 <Loader2 className="w-4 h-4 animate-spin" />
                 Connecting...
               </>
-            ) : saveConnection && connectionName.trim() ? (
+            ) : shouldSave ? (
               <>
                 <Star className="w-4 h-4" />
                 Connect & Save

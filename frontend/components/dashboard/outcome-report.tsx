@@ -10,7 +10,11 @@ type Report = {
   track: {target: string; queryid: string; id: number};
   change: {reference: string; before_start: number; before_end: number; after_start: number; after_end: number; deployed: number};
 };
-const show = (n: number|null) => n == null ? "—" : n.toLocaleString(undefined, {maximumFractionDigits: 3});
+const show = (n: number|null) => {
+  if (n == null) return "—";
+  if (n !== 0 && Math.abs(n) < 0.001) return n.toLocaleString(undefined, {maximumSignificantDigits: 3});
+  return n.toLocaleString(undefined, {maximumFractionDigits: 3});
+};
 const when = (t: number) => new Date(t * 1000).toLocaleString();
 
 function markdown(report: Report) {
@@ -79,7 +83,7 @@ export function OutcomeReport({id, revision}: {id: number; revision: number}) {
     : report?.status === "Inconclusive" || report?.status === "Regression" ? "text-amber-800 dark:text-amber-300"
     : "text-slate-900 dark:text-slate-100";
   return <section aria-labelledby="observed-outcome" className="min-w-0 space-y-4 rounded-xl border border-slate-200 bg-white p-3 sm:p-5 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
-    <h2 id="observed-outcome" className="text-sm font-medium text-slate-600 dark:text-slate-300">Observed query performance</h2>
+    <h2 id="observed-outcome" tabIndex={-1} className="text-sm font-medium text-slate-600 dark:text-slate-300">Observed query performance</h2>
     <p role="status" className={message ? "" : "sr-only"}>{message}</p>
     {report && c && points && intervals && <>
       <div className="space-y-1">

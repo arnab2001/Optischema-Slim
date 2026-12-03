@@ -17,6 +17,7 @@ export function calculateDashboardStats(queries: QueryMetric[]) {
     let totalTime = 0;
     let readCalls = 0;
     let writeCalls = 0;
+    let otherCalls = 0;
 
     // Latency Buckets
     const buckets = { fast: 0, mod: 0, slow: 0, critical: 0 };
@@ -28,8 +29,9 @@ export function calculateDashboardStats(queries: QueryMetric[]) {
         totalTime += q.total_time; // Note: API returns total_time, not total_exec_time
 
         // Load Split
-        if (q.query.match(/^select/i)) readCalls += q.calls;
-        else if (q.query.match(/^(insert|update|delete)/i)) writeCalls += q.calls;
+        if (/^select\b/i.test(q.query.trimStart())) readCalls += q.calls;
+        else if (/^(insert|update|delete)\b/i.test(q.query.trimStart())) writeCalls += q.calls;
+        else otherCalls += q.calls;
 
         // Latency Distribution
         if (q.mean_time < 10) buckets.fast++;
@@ -59,8 +61,9 @@ export function calculateDashboardStats(queries: QueryMetric[]) {
     return {
         totalTime,
         loadSplit: [
-            { name: 'Reads', value: readCalls, fill: '#3b82f6' }, // Blue
-            { name: 'Writes', value: writeCalls, fill: '#ef4444' } // Red
+            { name: 'SELECT', value: readCalls, fill: '#3b82f6' },
+            { name: 'INSERT / UPDATE / DELETE', value: writeCalls, fill: '#ef4444' },
+            { name: 'Other', value: otherCalls, fill: '#64748b' }
         ],
         latencyHistogram: [
             { name: '<10ms', count: buckets.fast, fill: '#22c55e', label: 'Fast' }, // Green

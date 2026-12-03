@@ -280,13 +280,12 @@ class MetricService:
                                         """) or 1)
                                     qps_value = round(float(tx_calls["tx_count"]) / max(tx_window, 1.0), 2)
                         except Exception as e:
-                            # Extension is enabled but querying stats failed - keep status as ok, value stays 0.0
                             logger.warning(f"Could not query pg_stat_statements (extension enabled): {e}")
-                            # qps_value already 0.0, qps_status already "ok"
+                            qps_status = "insufficient_data"
                 except Exception as e:
                     # Extension check itself failed
                     logger.warning(f"Could not check pg_stat_statements extension: {e}")
-                    qps_status = "disabled"
+                    qps_status = "insufficient_data"
                 
                 # Get WAL stats from pg_stat_bgwriter
                 wal_stats = {}

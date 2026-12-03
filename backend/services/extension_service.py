@@ -80,12 +80,21 @@ class ExtensionService:
                 stats_read_error = None
                 if requires_preload and is_enabled and not preload_missing:
                     try:
-                        await conn.fetchval("SELECT 1 FROM pg_stat_statements LIMIT 1")
+                        await conn.fetchrow("""
+                            SELECT s.toplevel, s.calls, s.total_exec_time, i.stats_reset, i.dealloc
+                            FROM pg_stat_statements s CROSS JOIN pg_stat_statements_info i
+                            LIMIT 1
+                        """)
                         is_preloaded = True
                     except asyncpg.ObjectNotInPrerequisiteStateError:
                         preload_missing = True
+                    except asyncpg.UndefinedColumnError:
+                        stats_read_error = "Ask your DBA to upgrade pg_stat_statements to version 1.9 or later."
                     except (asyncpg.InsufficientPrivilegeError, asyncpg.UndefinedTableError):
-                        stats_read_error = "Ask your DBA to make pg_stat_statements readable by the monitoring role."
+                        stats_read_error = (
+                            "Tracking requires pg_stat_statements 1.9 or later. Ask your DBA to check the version "
+                            "and give the monitoring role read access to pg_stat_statements and pg_stat_statements_info."
+                        )
 
                 remediation = None
                 if not is_available:

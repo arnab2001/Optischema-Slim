@@ -42,12 +42,12 @@ Build the app from this checkout and start it on loopback:
 
 ```sh
 docker build -t optischema-slim:alpha-candidate .
-docker run --rm -p 127.0.0.1:8080:8080 optischema-slim:alpha-candidate
+docker run --rm -p 127.0.0.1:8080:8080 -v optischema-history:/app/data optischema-slim:alpha-candidate
 ```
 
 Open `http://127.0.0.1:8080` and enter a PostgreSQL address that the **container** can reach. On Docker Desktop, use `host.docker.internal` for PostgreSQL running on the host. Use a dedicated monitoring role for staging. The [staging guide](demo/query-outcome.md#restricted-staging-setup) covers database permissions, TLS and secret injection.
 
-Query tracking requires `pg_stat_statements` and access to the database identity. HypoPG is optional for index simulation. AI analysis is optional, and query tracking and reports work without it.
+The named volume keeps tracking history when the container stops. Query tracking requires preloaded `pg_stat_statements` 1.9 or later and access to the database identity. HypoPG is optional for index simulation. AI analysis is optional, and query tracking and reports work without it.
 
 ## Development
 

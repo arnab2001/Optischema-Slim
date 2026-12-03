@@ -119,16 +119,26 @@ export default function DashboardPage() {
 
   const linkedQueryId = searchParams.get("query");
   const inspectorId = linkedQueryId || selectedQueryId;
+  const [detailAttempt, setDetailAttempt] = useState(0);
+  const [rowDetail, setRowDetail] = useState<{target: string; query: QueryMetric} | null>(null);
   const queryScope = linkedQueryId ? searchParams.toString() : "";
-  const inspectorKey = JSON.stringify([target, inspectorId, queryScope]);
+  const inspectorKey = JSON.stringify([target, inspectorId, queryScope, detailAttempt]);
   const [detail, setDetail] = useState<{key: string; query?: QueryMetric; error?: string} | null>(null);
-  const selected = detail?.key === inspectorKey ? detail : null;
+  const selected = isConnected && detail?.key === inspectorKey ? detail : null;
+  const inspectorQuery = isConnected ? selected?.query ??
+    (!inspectorId && rowDetail?.target === target ? rowDetail.query : undefined) : undefined;
 
   useEffect(() => {
     if (!isConnected || !inspectorId) return;
     const controller = new AbortController();
     async function load() {
       try {
+        if (linkedQueryId) {
+          const params = new URLSearchParams(queryScope);
+          if (!params.get("target") || !params.get("userid") || !["true", "false"].includes(params.get("toplevel") ?? "")) {
+            throw new Error("This query link is incomplete. Find the query in Monitor and copy a new link.");
+          }
+        }
         const path = "/api/metrics/" + encodeURIComponent(inspectorId!) + (queryScope ? "?" + queryScope : "");
         const response = await fetch(queryMetricsApi + path, {signal: controller.signal});
         const result = await response.json();
@@ -141,10 +151,11 @@ export default function DashboardPage() {
     }
     void load();
     return () => controller.abort();
-  }, [isConnected, inspectorId, inspectorKey, queryScope]);
+  }, [isConnected, inspectorId, inspectorKey, linkedQueryId, queryScope]);
 
   function closeInspector() {
     setSelectedQueryId(null);
+    setRowDetail(null);
     setDetail(null);
     if (linkedQueryId) setSearchParams({}, {replace: true});
   }
@@ -154,7 +165,7 @@ export default function DashboardPage() {
     element?.focus();
   }
 
-  const link = selected?.query ? queryLink(target, selected.query) : null;
+  const link = linkedQueryId && selected?.query ? queryLink(searchParams.get("target") ?? "", selected.query) : null;
 
   return (
     <AppShell>
@@ -287,27 +298,30 @@ export default function DashboardPage() {
           isConnected={isConnected}
           onRowClick={(query, button) => {
             trigger.current = button ?? null;
-            setDetail(null);
+            setDetailAttempt(attempt => attempt + 1);
+            setSelectedQueryId(null);
             const params = queryLink(target, query);
             if (params) {
-              setSelectedQueryId(null);
+              setRowDetail(null);
               setSearchParams(params);
             } else {
               setSearchParams({}, {replace: true});
-              setSelectedQueryId(query.queryid);
+              setRowDetail({target, query});
             }
           }}
         />
       </div>
 
-      {inspectorId && !selected?.query && (
+      {inspectorId && !inspectorQuery && (
         <div role="status" className="mt-3 flex items-center gap-3 text-sm">
           <span>{selected?.error || (isConnected ? "Loading query details…" : "Connect to the database for this query link.")}</span>
+          {selected?.error && isConnected && <button type="button" className="underline"
+            onClick={() => setDetailAttempt(attempt => attempt + 1)}>Retry</button>}
           <button type="button" className="underline" onClick={closeInspector}>Dismiss</button>
         </div>
       )}
-      {selected?.query && <InspectorSheet key={inspectorKey}
-        query={selected.query}
+      {inspectorQuery && <InspectorSheet key={inspectorKey}
+        query={inspectorQuery}
         isOpen
         shareUrl={link ? new URL("/dashboard?" + link, window.location.origin).href : undefined}
         onClose={closeInspector}

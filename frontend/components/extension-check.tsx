@@ -73,7 +73,7 @@ export function ExtensionCheck({ onBack }: { onBack?: () => void }) {
             const active = extension.enabled && !extension.preload_missing && extension.readable !== false;
             return (
               <li key={extension.name} className="py-3 text-sm">
-                <p className="font-medium">{tracking ? "Query tracking" : "Index simulation (optional)"}</p>
+                <p className="font-medium">{tracking ? "Statement statistics (required for tracking)" : "Index simulation (optional)"}</p>
                 <p className="mt-1 text-slate-600"><code>{extension.name}</code> · {active ? "Active" : "Unavailable"}</p>
                 {!active && extension.remediation && <p className="mt-2 text-slate-600">{extension.remediation}</p>}
                 {!extension.enabled && !observationOnly && extension.available && !extension.preload_missing && (

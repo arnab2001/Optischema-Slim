@@ -61,10 +61,10 @@ async def get_query_detail(
     if target is not None and (not pool or target_id(pool) != target):
         raise HTTPException(409, "Switch to the database that this query link belongs to.")
     result = await metric_service.fetch_single_query(queryid, pool=pool, userid=userid, toplevel=toplevel)
-    if not result:
-        raise HTTPException(404, "Statement is no longer visible. Check statistics access or look for it again in Monitor.")
     if target is not None and target_id(pool) != target:
         raise HTTPException(409, "The connected database changed. Reopen the query link.")
+    if not result:
+        raise HTTPException(404, "Statement is no longer visible. Check statistics access or look for it again in Monitor.")
     return result
 
 @router.post("/reset")

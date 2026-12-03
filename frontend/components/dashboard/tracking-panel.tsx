@@ -1,5 +1,5 @@
 import { OutcomeReport } from "./outcome-report";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export const trackingApi = (import.meta.env.VITE_API_URL || "") + "/api/tracking";
 const fields = {
@@ -23,6 +23,13 @@ function Investigation({id}: {id: number}) {
   const [baselineReady, setBaselineReady] = useState(false);
   const [times, setTimes] = useState(empty);
   const [saved, setSaved] = useState<Change | null>(null);
+  const focusReport = useRef(false);
+  const hasReport = saved?.before_start != null;
+  useEffect(() => {
+    if (!hasReport || !focusReport.current) return;
+    focusReport.current = false;
+    document.getElementById("observed-outcome")?.focus();
+  }, [hasReport]);
   const [reference, setReference] = useState("");
   const [message, setMessage] = useState("");
   const [ready, setReady] = useState(false);
@@ -83,6 +90,7 @@ function Investigation({id}: {id: number}) {
         setMessage(typeof data.message === "string" ? data.message : "Could not save. Check the reference and windows.");
         return;
       }
+      focusReport.current = !hasReport && data.before_start != null;
       loadChange(data);
       setRevision(n => n + 1);
       setMessage(data.before_start == null ? "Deployment saved." : "Deployment and windows saved.");
@@ -146,14 +154,13 @@ function Investigation({id}: {id: number}) {
           <button disabled={!ready || saving} className="rounded-md bg-blue-700 px-3 py-2 text-white disabled:opacity-50">Save windows</button>
         </form>
       </details>
-      <p role="status">{message}</p>
     </div>
   );
 
   if (!ready) return <p role="status">{message || "Loading investigation…"}</p>;
-  const hasReport = saved?.before_start != null;
   return <div className="space-y-4">
     {hasReport && <OutcomeReport id={id} revision={revision}/>}
+    <p role="status" className={message ? "" : "sr-only"}>{message}</p>
     <Collection id={id} onReadiness={setBaselineReady}/>
     {hasReport ? <details className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
       <summary className="cursor-pointer font-medium">Edit deployment</summary>
@@ -274,7 +281,9 @@ export function TrackingPanel({target, targetLabel, previews, requestedId}: {
         className="mt-1 block w-full max-w-lg rounded-md border bg-transparent p-2">{tracks.map(t => <option key={t.id} value={t.id}>
           {previews.get(trackingKey(t)) || "Query"} · {t.queryid.slice(-8)} · {t.userid}{t.toplevel ? "" : " · nested"}
         </option>)}</select></label>
-      {preview && <p className="break-words rounded-md bg-slate-50 px-3 py-2 font-mono text-xs dark:bg-slate-800">{preview}</p>}
+      {selectedTrack && <p className="break-words rounded-md bg-slate-50 px-3 py-2 text-xs dark:bg-slate-800">
+        {preview ? <code>{preview}</code> : <>Query ID <code>{selectedTrack.queryid}</code> · Role <code>{selectedTrack.userid}</code></>}
+      </p>}
       {selectedTrack && <Investigation key={selected} id={selected}/>}</> :
       !loading && !error && <p>Choose Track query in Monitor to begin collecting a baseline.</p>}
   </section>;
