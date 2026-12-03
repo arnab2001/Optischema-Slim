@@ -19,7 +19,8 @@ function utcTime(seconds: number) {
 type Change = {reference: string} & Partial<Record<TimeKey, number | null>>;
 type SuggestedWindows = {windows: Omit<Record<TimeKey, number>, "deployed"> | null; detail: string | null};
 
-function Investigation({id, baselineReady}: {id: number; baselineReady: boolean}) {
+function Investigation({id}: {id: number}) {
+  const [baselineReady, setBaselineReady] = useState(false);
   const [times, setTimes] = useState(empty);
   const [saved, setSaved] = useState<Change | null>(null);
   const [reference, setReference] = useState("");
@@ -104,7 +105,7 @@ function Investigation({id, baselineReady}: {id: number; baselineReady: boolean}
     void persist("/change", "PUT", {...values, reference});
   }
 
-  return <>
+  const editor = (
     <div className="space-y-3">
       <form className="flex flex-wrap items-end gap-2" onSubmit={e => {
         e.preventDefault();
@@ -147,8 +148,18 @@ function Investigation({id, baselineReady}: {id: number; baselineReady: boolean}
       </details>
       <p role="status">{message}</p>
     </div>
-    {saved?.before_start != null && <OutcomeReport key={revision} id={id} revision={revision}/>}
-  </>;
+  );
+
+  if (!ready) return <p role="status">{message || "Loading investigation…"}</p>;
+  const hasReport = saved?.before_start != null;
+  return <div className="space-y-4">
+    {hasReport && <OutcomeReport id={id} revision={revision}/>}
+    <Collection id={id} onReadiness={setBaselineReady}/>
+    {hasReport ? <details className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+      <summary className="cursor-pointer font-medium">Edit deployment</summary>
+      <div className="mt-3">{editor}</div>
+    </details> : editor}
+  </div>;
 }
 
 type CollectionStatus = {state: string; detail: string; last_sample: number | null};
@@ -197,9 +208,10 @@ function Collection({id, onReadiness}: {id: number; onReadiness: (ready: boolean
     } catch { setError("Could not change collection. Check the connection and retry."); }
     finally { setChanging(false); }
   }
-  return <div role="status" className="rounded-lg bg-slate-100 p-3 dark:bg-slate-800">
-    <div className="flex items-center justify-between gap-2">
-      <strong>{status?.state ?? "Checking collection"}</strong>
+  return <section className="space-y-1 rounded-lg bg-slate-100 p-3 dark:bg-slate-800">
+    <h2 className="font-medium">Current collection</h2>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <p role="status">{status?.state ?? "Checking collection…"}</p>
       {status && <button className="underline" disabled={changing} onClick={toggle}>
         {status.state === "Paused" ? "Resume collection" : "Stop collection"}
       </button>}
@@ -207,15 +219,7 @@ function Collection({id, onReadiness}: {id: number; onReadiness: (ready: boolean
     {error && <p role="alert">{error}</p>}
     {status && <p>{status.detail}</p>}
     {status?.last_sample != null && <p>Last sample {new Date(status.last_sample * 1000).toLocaleString()}</p>}
-  </div>;
-}
-
-function TrackedInvestigation({id}: {id: number}) {
-  const [baselineReady, setBaselineReady] = useState(false);
-  return <div className="space-y-4">
-    <Collection id={id} onReadiness={setBaselineReady}/>
-    <Investigation id={id} baselineReady={baselineReady}/>
-  </div>;
+  </section>;
 }
 
 export function TrackingPanel({target, targetLabel, previews, requestedId}: {
@@ -256,6 +260,8 @@ export function TrackingPanel({target, targetLabel, previews, requestedId}: {
     return () => controller.abort();
   }, [target, requestedId]);
   useEffect(() => { if (selected) localStorage.setItem(storageKey, String(selected)); }, [selected, storageKey]);
+  const selectedTrack = tracks.find(track => track.id === selected);
+  const preview = selectedTrack ? previews.get(trackingKey(selectedTrack)) : undefined;
   return <section id="tracked-queries" tabIndex={-1} className="min-w-0 space-y-4 rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
     <header>
       <h1 className="font-semibold text-lg">Tracked queries</h1>
@@ -268,7 +274,8 @@ export function TrackingPanel({target, targetLabel, previews, requestedId}: {
         className="mt-1 block w-full max-w-lg rounded-md border bg-transparent p-2">{tracks.map(t => <option key={t.id} value={t.id}>
           {previews.get(trackingKey(t)) || "Query"} · {t.queryid.slice(-8)} · {t.userid}{t.toplevel ? "" : " · nested"}
         </option>)}</select></label>
-      {selected > 0 && <TrackedInvestigation key={selected} id={selected}/>}</> :
+      {preview && <p className="break-words rounded-md bg-slate-50 px-3 py-2 font-mono text-xs dark:bg-slate-800">{preview}</p>}
+      {selectedTrack && <Investigation key={selected} id={selected}/>}</> :
       !loading && !error && <p>Choose Track query in Monitor to begin collecting a baseline.</p>}
   </section>;
 }
