@@ -1,5 +1,7 @@
 
 export interface QueryMetric {
+    userid?: number;
+    toplevel?: boolean | null;
     queryid: string;
     query: string;
     calls: number;

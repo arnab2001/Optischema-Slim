@@ -33,6 +33,10 @@ async def init_db():
         # Set busy timeout to 5 seconds (prevents immediate SQLITE_BUSY errors)
         await db.execute("PRAGMA busy_timeout=5000")
         
+        await db.execute("""CREATE TABLE IF NOT EXISTS tracked_queries (
+            id INTEGER PRIMARY KEY, target TEXT NOT NULL, queryid TEXT NOT NULL,
+            userid INTEGER NOT NULL, toplevel INTEGER NOT NULL,
+            UNIQUE(target,queryid,userid,toplevel))""")
         # Optimize for local development (faster writes, acceptable risk for local-only tool)
         await db.execute("PRAGMA synchronous=NORMAL")
         

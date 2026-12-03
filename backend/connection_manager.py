@@ -79,28 +79,6 @@ class ConnectionManager:
                     self._pg_version = 120000  # Default to PG12 syntax (safest)
                     logger.warning("Could not detect PostgreSQL version, defaulting to 12 (120000)")
                 
-                # Check for pg_stat_statements
-                extension_exists = await conn.fetchval(
-                    "SELECT EXISTS(SELECT 1 FROM pg_available_extensions WHERE name = 'pg_stat_statements')"
-                )
-                
-                if not extension_exists:
-                    logger.warning("pg_stat_statements extension not available on target DB")
-                    # We might still allow connection but warn user? 
-                    # For now, let's proceed but log warning.
-                
-                # Check if enabled
-                if extension_exists:
-                    extension_enabled = await conn.fetchval(
-                        "SELECT EXISTS(SELECT 1 FROM pg_extension WHERE extname = 'pg_stat_statements')"
-                    )
-                    if not extension_enabled:
-                        try:
-                            await conn.execute("CREATE EXTENSION IF NOT EXISTS pg_stat_statements")
-                            logger.info("Enabled pg_stat_statements extension")
-                        except Exception as e:
-                            logger.warning(f"Could not enable pg_stat_statements: {e}")
-
             # Parse connection string to extract components for UI display
             # Keep the original hostname from connection string for UI/saving
             parsed_config = self._parse_connection_string(connection_string)
@@ -146,8 +124,8 @@ class ConnectionManager:
             return True, None
             
         except Exception as e:
-            error_msg = str(e)
-            logger.error(f"Failed to connect to database: {e}")
+            error_msg = "Connection failed. Check the host, port, credentials and TLS settings."
+            logger.error("Failed to connect to database (%s)", type(e).__name__)
             return False, error_msg
 
     async def get_pool(self) -> Optional[Pool]:
@@ -243,7 +221,7 @@ class ConnectionManager:
                     config['ssl'] = sslmode in ('require', 'prefer', 'allow')
             
         except Exception as e:
-            logger.warning(f"Could not parse connection string: {e}")
+            logger.warning("Could not parse connection settings")
             # Return defaults if parsing fails
         
         return config

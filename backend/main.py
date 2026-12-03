@@ -54,7 +54,7 @@ async def lifespan(app: FastAPI):
 
     # Auto-connect if DATABASE_URL is provided (e.g. for Quickstart Demo)
     if settings.database_url:
-        logger.info(f"Auto-connecting to database from environment: {settings.database_url}")
+        logger.info("Connecting to the configured database")
         success, error = await connection_manager.connect(settings.database_url)
         if success:
             logger.info("Successfully auto-connected to target database")
@@ -106,6 +106,8 @@ app.add_middleware(
 from routers import metrics, analysis, connection, settings as settings_router, health, ai_analysis, cart
 
 # Include routers
+from routers import tracking
+app.include_router(tracking.router)
 app.include_router(metrics.router)
 app.include_router(analysis.router)
 app.include_router(connection.router, prefix="/api/connection", tags=["connection"])

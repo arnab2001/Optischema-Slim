@@ -5,6 +5,8 @@ import { Database, Search, ArrowUpDown, ChevronRight } from "lucide-react";
 import { useState } from "react";
 
 interface QueryMetric {
+    userid?: number;
+    toplevel?: boolean | null;
     queryid: string;
     query: string;
     calls: number;
@@ -17,6 +19,7 @@ interface QueryMetric {
 
 interface QueryGridProps {
     metrics: QueryMetric[];
+    onTrack: (query: QueryMetric) => void;
     totalDbTime: number;
     loading: boolean;
     isConnected: boolean;
@@ -32,6 +35,7 @@ export function QueryGrid({
     loading,
     isConnected,
     onRowClick,
+    onTrack,
 }: QueryGridProps) {
     const { theme } = useAppStore();
     const isDark = theme === "dark";
@@ -131,7 +135,7 @@ export function QueryGrid({
                             <SortableHeader field="calls" label="Calls" />
                             <SortableHeader field="mean_time" label="Latency" />
                             <SortableHeader field="total_time" label="Total Time" />
-                            <th className="px-6 py-4 w-8"></th>
+                            <th className="px-6 py-4">Tracking</th>
                         </tr>
                     </thead>
                     <tbody className={`divide-y ${isDark ? "divide-slate-700/50" : "divide-slate-100"}`}>
@@ -210,10 +214,10 @@ export function QueryGrid({
                                         {m.total_time.toFixed(0).toLocaleString()}ms
                                     </td>
                                     <td className="px-6 py-5">
-                                        <ChevronRight className={`w-4 h-4 transition-all group-hover:translate-x-1 ${isDark
-                                            ? "text-slate-600 group-hover:text-blue-400"
-                                            : "text-slate-300 group-hover:text-blue-600"
-                                            }`} />
+                                        <button type="button" className="underline" onClick={event => {
+                                            event.stopPropagation();
+                                            onTrack(m);
+                                        }}>Track query</button>
                                     </td>
                                 </tr>
                             );

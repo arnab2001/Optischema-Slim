@@ -36,8 +36,11 @@ class MetricService:
             max_col = "max_time"
             order_by_expr = "total_time"
         
+        io_prefix = "shared_" if pg_version and pg_version >= 170000 else ""
         select_clause = f"""
             CAST(queryid AS TEXT) AS queryid,
+            userid::bigint AS userid,
+            (to_jsonb(pg_stat_statements)->>'toplevel')::boolean AS toplevel,
             query,
             {total_time_expr}::BIGINT AS total_time,
             calls::BIGINT,
@@ -52,12 +55,12 @@ class MetricService:
             shared_blks_dirtied::BIGINT,
             temp_blks_read::BIGINT,
             temp_blks_written::BIGINT,
-            blk_read_time::FLOAT8,
-            blk_write_time::FLOAT8
+            {io_prefix}blk_read_time::FLOAT8 AS blk_read_time,
+            {io_prefix}blk_write_time::FLOAT8 AS blk_write_time
         """
         
         # Build WHERE clause with conditional filtering
-        where_conditions = ["1=1"]
+        where_conditions = ["dbid=(SELECT oid FROM pg_database WHERE datname=current_database()) AND queryid IS NOT NULL"]
         if not include_system_queries:
             where_conditions.extend([
                 "AND query NOT ILIKE 'EXPLAIN%'",
@@ -106,9 +109,11 @@ class MetricService:
                 """)
                 
                 if not enabled:
-                    logger.warning("pg_stat_statements is not enabled")
-                    return {"metrics": [], "total_count": 0}
+                    return {"metrics": [], "total_count": 0, "notice": "Ask your DBA to enable pg_stat_statements in this database."}
                 
+                from services.tracking import target_name
+                target = target_name()
+                full_visibility = await conn.fetchval("SELECT pg_has_role(current_user, 'pg_read_all_stats', 'USAGE')")
                 # Build version-aware SQL
                 select_clause, where_clause, order_by_expr = self._build_query_metrics_sql(include_system_queries)
                 
@@ -129,12 +134,14 @@ class MetricService:
                 
                 return {
                     "metrics": [dict(row) for row in rows],
-                    "total_count": total_count
+                    "total_count": total_count,
+                    "target": target,
+                    "notice": None if full_visibility else "Showing visible statements. Ask your DBA for pg_read_all_stats to observe other roles."
                 }
                 
         except Exception as e:
-            logger.error(f"Error fetching metrics: {e}")
-            return {"metrics": [], "total_count": 0}
+            logger.warning("Statistics unavailable (%s)", type(e).__name__)
+            return {"metrics": [], "total_count": 0, "notice": "Check pg_stat_statements preload, version and read permissions with your DBA."}
 
     async def fetch_vitals(self) -> Dict[str, Any]:
         """
@@ -449,7 +456,7 @@ class MetricService:
                 query = f"""
                     SELECT {select_clause}
                     FROM pg_stat_statements
-                    WHERE CAST(queryid AS TEXT) = $1
+                    WHERE dbid=(SELECT oid FROM pg_database WHERE datname=current_database()) AND CAST(queryid AS TEXT) = $1
                     LIMIT 1
                 """
                 row = await conn.fetchrow(query, queryid)

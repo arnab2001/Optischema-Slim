@@ -48,7 +48,10 @@ async def analyze_query(request: AnalyzeRequest):
     Analyze a query using the 3-Tier Strategy (Index, Rewrite, Advisory).
     Returns cached result if available (15 min TTL). Pass refresh=true in body to force fresh analysis.
     """
-    cache_key = _query_cache_key(request.query)
+    pool = await connection_manager.get_pool()
+    from services.tracking import target_name
+    config = connection_manager.get_connection_config() or {}
+    cache_key = json.dumps([_query_cache_key(request.query), target_name(), config.get("username")])
 
     # Check cache (skip for benchmark requests — those need fresh results)
     if not request.refresh and not request.scenario_id:
@@ -76,7 +79,8 @@ async def analyze_query(request: AnalyzeRequest):
         raise HTTPException(status_code=400, detail=error_detail)
 
     # Cache the successful result (15 min TTL)
-    app_cache.set(cache_key, result, ttl=900)
+    if pool is await connection_manager.get_pool():
+        app_cache.set(cache_key, result, ttl=900)
     result["_cached"] = False
 
     # If it's a benchmark request, save to PostgreSQL

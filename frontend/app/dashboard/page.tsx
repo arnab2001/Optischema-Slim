@@ -23,6 +23,28 @@ export default function DashboardPage() {
   const [sampleSize, setSampleSize] = useState(50);
   const [showCharts, setShowCharts] = useState(true);
 
+  const [target, setTarget] = useState("");
+  const [notice, setNotice] = useState("");
+  const [trackingMessage, setTrackingMessage] = useState("");
+
+  async function trackQuery(query: QueryMetric) {
+    if (query.toplevel == null) {
+      setTrackingMessage("Tracking requires pg_stat_statements 1.9 or later. Ask your DBA to check the extension version.");
+      return;
+    }
+    try {
+      const response = await fetch(apiUrl + "/api/tracking", {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({target, queryid: query.queryid, userid: query.userid, toplevel: query.toplevel}),
+      });
+      const data = await response.json();
+      setTrackingMessage(response.ok ? "Tracking query " + query.queryid + " on " + target : data.detail);
+      if (response.ok) window.dispatchEvent(new Event("tracking-updated"));
+    } catch {
+      setTrackingMessage("Could not reach OptiSchema. Check your connection and retry.");
+    }
+  }
+
   // Filters
   const [searchTerm, setSearchTerm] = useState("");
   const [activeFilter, setActiveFilter] = useState<string | null>(null);
@@ -49,6 +71,8 @@ export default function DashboardPage() {
 
       if (metricsRes.ok) {
         const data = await metricsRes.json();
+        setTarget(data.target || "");
+        setNotice(data.notice || "");
         setMetrics(data.metrics || []);
         setFilteredMetrics(data.metrics || []);
         setTotalCount(data.total_count || 0);
@@ -276,7 +300,8 @@ export default function DashboardPage() {
         </div>
 
         {/* Query Grid */}
-        <QueryGrid
+        <p role="status">{isConnected && [target, notice, trackingMessage].filter(Boolean).join(" · ")}</p>
+        <QueryGrid onTrack={trackQuery}
           metrics={filteredMetrics}
           totalDbTime={totalDbTime}
           loading={loading}

@@ -80,7 +80,7 @@ async def get_status():
     
     return {
         "connected": is_healthy,
-        "current_config": config if is_healthy else None,
+        "current_config": {k: config[k] for k in ("host", "port", "database", "username", "ssl") if k in config} if config and is_healthy else None,
         "saved_connection_id": saved_connection_id,
         "connection_history": []  # For future implementation
     }
