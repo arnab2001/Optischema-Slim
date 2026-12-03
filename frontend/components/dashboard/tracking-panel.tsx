@@ -1,3 +1,4 @@
+import { OutcomeReport } from "./outcome-report";
 import { useEffect, useState } from "react";
 
 const base = (import.meta.env.VITE_API_URL || "") + "/api/tracking";
@@ -62,7 +63,7 @@ function Investigation({id}: {id: number}) {
     {keys.every(k => times[k]) && <p>Baseline {times.before_start} – {times.before_end} · Deployment {times.deployed} · Comparison {times.after_start} – {times.after_end}</p>}
     <button disabled={!ready} className="rounded px-3 py-1 bg-blue-700 text-white">Save windows</button>
     <p role="status">{message}</p>
-  </form></>;
+  </form><OutcomeReport id={id} revision={revision}/></>;
 }
 
 export function TrackingPanel({target}: {target: string}) {
