@@ -347,6 +347,7 @@ export function InspectorSheet({ query, isOpen, onClose }: InspectorSheetProps) 
                         </button>
                         <button
                             onClick={onClose}
+                            aria-label="Close query inspector"
                             className={`p-2 rounded-lg ${isDark ? "text-slate-400 hover:bg-slate-800" : "text-slate-500 hover:bg-slate-100"
                                 }`}
                         >

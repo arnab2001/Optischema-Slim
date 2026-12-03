@@ -44,5 +44,5 @@ for i in {1..60}; do
   sleep 1
 done
 "$lab/venv/bin/python" "$root/demo/query_outcome.py"
-echo "Open $DEMO_APP_URL/dashboard and expand Tracked queries. Press Ctrl-C to stop and discard this demo."
+echo "Open $DEMO_APP_URL/queries#tracked-queries. Press Ctrl-C to stop and discard this demo."
 if [[ "${1:-}" != "--check" ]]; then wait "$app_pid"; fi

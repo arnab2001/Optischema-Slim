@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 
 import Home from "@/app/page";
+import QueriesPage from "@/app/queries/page";
 import DashboardPage from "@/app/dashboard/page";
 import HealthPage from "@/app/health/page";
 import SettingsPage from "@/app/settings/page";
@@ -13,6 +14,7 @@ export function App() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/dashboard" element={<DashboardPage />} />
+        <Route path="/queries" element={<QueriesPage />} />
         <Route path="/health" element={<HealthPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/saved" element={<SavedPage />} />

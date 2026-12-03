@@ -4,6 +4,7 @@ import { useAppStore } from "@/store/appStore";
 import { useConnectionStore } from "@/store/connectionStore";
 import {
     LayoutDashboard,
+    Search,
     BarChart3,
     Bookmark,
     Settings,
@@ -32,6 +33,7 @@ interface SavedConnection {
 
 const navItems = [
     { href: "/dashboard", label: "Monitor", icon: LayoutDashboard },
+    { href: "/queries", label: "Queries", icon: Search },
     { href: "/health", label: "Health", icon: BarChart3 },
     { href: "/settings", label: "Settings", icon: Settings },
 ];
@@ -58,23 +60,16 @@ export function Sidebar({compact = false}: {compact?: boolean}) {
             await syncStatus();
 
             const savedRes = await fetch(`${apiUrl}/api/connection/saved`);
-            if (savedRes.ok) {
-                const data = await savedRes.json();
-                setSavedConnections(data.connections || []);
-            }
+            const connections: SavedConnection[] = savedRes.ok ? (await savedRes.json()).connections || [] : [];
+            if (savedRes.ok) setSavedConnections(connections);
 
             const statusRes = await fetch(`${apiUrl}/api/connection/status`);
             if (statusRes.ok) {
                 const status = await statusRes.json();
                 setActiveConnectionId(status.saved_connection_id);
-
-                // Find the name of the active connection
-                if (status.saved_connection_id) {
-                    const activeConn = savedConnections.find(c => c.id === status.saved_connection_id);
-                    setActiveConnectionName(activeConn?.name || null);
-                } else {
-                    setActiveConnectionName(null);
-                }
+                const saved = connections.find(connection => connection.id === status.saved_connection_id);
+                const current = status.current_config;
+                setActiveConnectionName(saved?.name || (current ? `${current.host}/${current.database}` : null));
             }
 
             // Check AI Status for sidebar warning
@@ -136,7 +131,7 @@ export function Sidebar({compact = false}: {compact?: boolean}) {
     // Display name: prefer saved connection name, fallback to masked connection string
     const displayName = activeConnectionName || (connectionString
         ? connectionString.replace(/:[^:@]+@/, ":****@").substring(0, 30) + "..."
-        : "No connection");
+        : isConnected ? "Connected" : "No connection");
 
     // Mask connection string for display
     const maskedConnection = connectionString
@@ -272,6 +267,9 @@ export function Sidebar({compact = false}: {compact?: boolean}) {
                             <Link
                                 key={item.href}
                                 to={item.href}
+                                aria-label={isSidebarCollapsed ? item.label : undefined}
+                                aria-current={isActive ? "page" : undefined}
+                                title={isSidebarCollapsed ? item.label : undefined}
                                 className={`flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors relative ${isActive
                                     ? isDark
                                         ? "bg-blue-600 text-white"

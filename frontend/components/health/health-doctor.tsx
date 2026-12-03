@@ -179,7 +179,7 @@ export function HealthDoctor() {
     const handleIssueAction = (issue: Issue) => {
         if (issue.type === "QUERY") {
             setSelectedQueryId(issue.action_payload);
-            navigate("/dashboard"); // Navigate to Monitor view
+            navigate("/queries");
         } else if (issue.type === "SCHEMA" || issue.type === "CONFIG") {
             setShowSqlModal(issue.action_payload);
         }

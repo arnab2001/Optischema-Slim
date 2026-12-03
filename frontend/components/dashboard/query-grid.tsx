@@ -63,8 +63,6 @@ export function QueryGrid({
         }
     };
 
-    // Highlight SQL keywords
-
     if (!isConnected) {
         return (
             <div className={`rounded-xl border p-12 text-center ${isDark ? "bg-slate-800 border-slate-700" : "bg-white border-slate-200"
@@ -119,7 +117,7 @@ export function QueryGrid({
     return (
         <div className={`rounded-xl border overflow-hidden ${isDark ? "bg-slate-800 border-slate-700" : "bg-white border-slate-200"
             }`}>
-            <div className="overflow-x-auto">
+            <div className="max-h-[65vh] overflow-auto">
                 <table className="w-full text-sm">
                     <thead className={isDark ? "bg-slate-900" : "bg-slate-50"}>
                         <tr className={`text-[10px] uppercase tracking-widest font-bold ${isDark ? "text-slate-500 border-b border-slate-700" : "text-slate-400 border-b border-slate-100"
@@ -130,7 +128,8 @@ export function QueryGrid({
                             <SortableHeader field="calls" label="Calls" />
                             <SortableHeader field="mean_time" label="Latency" />
                             <SortableHeader field="total_time" label="Total Time" />
-                            <th className="px-6 py-4">Tracking</th>
+                            <th className={`sticky right-0 z-10 whitespace-nowrap border-l px-3 py-4 text-right ${isDark
+                                ? "border-slate-700 bg-slate-900" : "border-slate-200 bg-slate-50"}`}>Tracking</th>
                         </tr>
                     </thead>
                     <tbody className={`divide-y ${isDark ? "divide-slate-700/50" : "divide-slate-100"}`}>
@@ -149,12 +148,15 @@ export function QueryGrid({
                                         }`}
                                 >
                                     <td className="px-6 py-5">
-                                        <div
-                                            className={`font-mono text-[11px] truncate max-w-lg ${isDark ? "text-slate-200" : "text-slate-800"
-                                                }`}
+                                        <button type="button"
+                                            className={`max-w-lg truncate text-left font-mono text-[11px] hover:underline ${isDark ? "text-slate-200" : "text-slate-800"}`}
+                                            onClick={event => {
+                                                event.stopPropagation();
+                                                onRowClick(m.queryid);
+                                            }}
                                         >
                                             {m.query.slice(0, 100)}{m.query.length > 100 ? "…" : ""}
-                                        </div>
+                                        </button>
                                     </td>
                                     <td className="px-6 py-5">
                                         {(() => {
@@ -207,8 +209,9 @@ export function QueryGrid({
                                         }`}>
                                         {m.total_time.toFixed(0).toLocaleString()}ms
                                     </td>
-                                    <td className="px-6 py-5">
-                                        <button type="button" className="underline" onClick={event => {
+                                    <td className={`sticky right-0 whitespace-nowrap border-l px-3 py-5 text-right ${isDark
+                                        ? "border-slate-700 bg-slate-800" : "border-slate-200 bg-white"}`}>
+                                        <button type="button" className="font-medium text-blue-700 underline dark:text-blue-300" onClick={event => {
                                             event.stopPropagation();
                                             onTrack(m);
                                         }}>{trackedKeys.has(trackingKey(m)) ? "Tracking" : "Track query"}</button>
