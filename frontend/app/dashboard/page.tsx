@@ -4,7 +4,7 @@ import { AppShell } from "@/components/layout/app-shell";
 import { useConnectionStore } from "@/store/connectionStore";
 import { useEffect, useState } from "react";
 // import { FilterBar } from "@/components/dashboard/filter-bar"; 
-import { TrackingPanel } from "@/components/dashboard/tracking-panel";
+import { TrackingPanel, trackingKey } from "@/components/dashboard/tracking-panel";
 import { QueryGrid } from "@/components/dashboard/query-grid";
 import { InspectorSheet } from "@/components/inspector/inspector-sheet";
 import { useAppStore } from "@/store/appStore";
@@ -13,7 +13,7 @@ import { ArrowUpRight, Search, X, ChevronDown, ChevronUp } from "lucide-react";
 import { ChartsRow } from "@/components/dashboard/charts-row";
 
 export default function DashboardPage() {
-  const { isConnected } = useConnectionStore();
+  const { isConnected, observationOnly } = useConnectionStore();
   const { isLiveMode, setLastUpdated, selectedQueryId, setSelectedQueryId, theme } = useAppStore();
   const isDark = theme === "dark";
 
@@ -28,6 +28,10 @@ export default function DashboardPage() {
   const [targetLabel, setTargetLabel] = useState("");
   const [notice, setNotice] = useState("");
   const [trackingMessage, setTrackingMessage] = useState("");
+
+  const [tracked, setTracked] = useState<{target: string; tracks: {queryid: string; userid: number; toplevel: boolean}[]}>({target: "", tracks: []});
+  const trackedKeys = new Set(tracked.target === target ? tracked.tracks.map(trackingKey) : []);
+  const previews = new Map(metrics.filter(m => m.tracking_preview).map(m => [trackingKey(m), m.tracking_preview!]));
 
   async function trackQuery(query: QueryMetric) {
     if (!target) {
@@ -44,7 +48,7 @@ export default function DashboardPage() {
         body: JSON.stringify({target, queryid: query.queryid, userid: query.userid, toplevel: query.toplevel}),
       });
       const data = await response.json();
-      setTrackingMessage(response.ok ? "Tracking query " + query.queryid + " on " + targetLabel : (data.message || data.detail || "Refresh and retry."));
+      setTrackingMessage(response.ok ? "Investigation opened" : (data.message || data.detail || "Refresh and retry."));
       if (response.ok) window.dispatchEvent(new CustomEvent("tracking-updated", {detail: data.id}));
     } catch {
       setTrackingMessage("Could not reach OptiSchema. Check your connection and retry.");
@@ -292,7 +296,7 @@ export default function DashboardPage() {
                 </svg>
               </button>
 
-              <button
+              {!observationOnly && <button
                 onClick={handleReset}
                 title="Reset Statistics"
                 className={`h-7 px-3 rounded-md text-[10px] font-bold uppercase tracking-wider transition-all border ${isDark
@@ -301,15 +305,15 @@ export default function DashboardPage() {
                   }`}
               >
                 Reset
-              </button>
+              </button>}
             </div>
           </div>
         </div>
 
         {/* Query Grid */}
         <p role="status">{isConnected && [targetLabel, notice, trackingMessage].filter(Boolean).join(" · ")}</p>
-        {isConnected && target && <TrackingPanel key={target} target={target}/>}
-        <QueryGrid onTrack={trackQuery}
+        {isConnected && target && <TrackingPanel key={target} target={target} targetLabel={targetLabel} previews={previews} onTracks={setTracked}/>}
+        <QueryGrid onTrack={trackQuery} trackedKeys={trackedKeys}
           metrics={filteredMetrics}
           totalDbTime={totalDbTime}
           loading={loading}

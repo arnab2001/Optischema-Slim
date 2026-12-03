@@ -70,7 +70,6 @@ class TestVersionFallback:
         pool = MagicMock()
         pool.acquire.return_value.__aenter__.return_value = conn
         monkeypatch.setattr("connection_manager.asyncpg.create_pool", AsyncMock(return_value=pool))
-        monkeypatch.setattr("connection_manager.set_setting", AsyncMock())
         cm = ConnectionManager()
         assert await cm.connect("postgresql://localhost/demo") == (True, None)
         assert cm.get_pg_version() == 120000

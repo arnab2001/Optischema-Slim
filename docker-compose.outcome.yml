@@ -1,0 +1,43 @@
+name: optischema-outcome-demo
+services:
+  postgres:
+    image: postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+    command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements"]
+    environment:
+      POSTGRES_PASSWORD: demo-fixture-only
+      POSTGRES_DB: optischema_outcome_demo
+    volumes:
+      - outcome-db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d optischema_outcome_demo"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  app:
+    image: ${OPTISCHEMA_IMAGE:?Set OPTISCHEMA_IMAGE to the release image tag or digest}
+    environment:
+      DATABASE_URL: postgresql://postgres:demo-fixture-only@postgres/optischema_outcome_demo
+      POLLING_INTERVAL: "2"
+    volumes:
+      - outcome-history:/app/data
+    ports:
+      - "127.0.0.1:8452:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+  seed:
+    image: ${OPTISCHEMA_IMAGE:?Set OPTISCHEMA_IMAGE to the release image tag or digest}
+    environment:
+      DATABASE_URL: postgresql://postgres:demo-fixture-only@postgres/optischema_outcome_demo
+      DATABASE_PATH: /app/data/optischema.db
+      DEMO_APP_URL: http://app:8080
+      DEMO_SEED_ONLY: "1"
+    volumes:
+      - outcome-history:/app/data
+    depends_on:
+      app:
+        condition: service_healthy
+    command: ["python", "/app/demo/query_outcome.py"]
+volumes:
+  outcome-db:
+  outcome-history:

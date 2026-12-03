@@ -1,5 +1,8 @@
 """Collect one bounded snapshot of tracked statements from the active target."""
 import asyncio
+import fcntl
+from contextlib import contextmanager
+from pathlib import Path
 import json
 import logging
 import time
@@ -14,6 +17,30 @@ from services.tracking import target_id, tracks
 logger = logging.getLogger(__name__)
 
 
+RETENTION_SECONDS = 14 * 24 * 3600
+
+
+@contextmanager
+def collector_ownership():
+    history = Path(storage.DB_PATH).resolve()
+    with history.with_name(history.name + ".collector.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise RuntimeError("Another OptiSchema process owns this history database. Stop it or use a different DATABASE_PATH.") from None
+        yield
+
+
+def sample_matches_generation(sample, generation):
+    return bool(sample["epoch"]) and json.loads(sample["epoch"])[1] == generation
+
+
+async def prune_samples(now):
+    async with aiosqlite.connect(storage.DB_PATH) as db:
+        await db.execute("DELETE FROM query_samples WHERE at < ?", (now - RETENTION_SECONDS,))
+        await db.commit()
+
+
 def interval():
     return max(2, min(settings.polling_interval, 3600))
 
@@ -22,7 +49,9 @@ async def store_samples(samples):
     async with aiosqlite.connect(storage.DB_PATH) as db:
         await db.executemany("""
             INSERT OR IGNORE INTO query_samples(track_id,at,member,epoch,calls,execution_ms,reason,cadence_seconds)
-            VALUES(?,?,?,?,?,?,?,?)
+            SELECT ?,?,?,?,?,?,?,? WHERE EXISTS(
+                SELECT 1 FROM tracked_queries WHERE id=? AND generation=? AND generation % 2=0
+            )
         """, samples)
         await db.commit()
 
@@ -34,7 +63,7 @@ async def collect(run, cadence):
     identity = target_id(pool)
     if not identity:
         return
-    tracked = await tracks(identity)
+    tracked = [track for track in await tracks(identity) if track["generation"] % 2 == 0]
     if not tracked:
         return
     at = time.time()
@@ -56,23 +85,27 @@ async def collect(run, cadence):
         for t in tracked:
             r = by_key.get((t["queryid"], t["userid"], bool(t["toplevel"])))
             if r is None:
-                samples.append((t["id"], at, None, None, None, None, "Statement missing or inaccessible", cadence))
+                samples.append((t["id"], at, None, None, None, None, "Statement missing or inaccessible", cadence, t["id"], t["generation"]))
                 continue
             member = json.dumps([r["address"], r["port"], r["started"]])
-            epoch = json.dumps([run, r["stats_reset"], r["since"] or r["dealloc"]])
-            samples.append((t["id"], r["observed_at"], member, epoch, r["calls"], r["total_exec_time"], None, cadence))
+            epoch = json.dumps([run, t["generation"], r["stats_reset"], r["since"] or r["dealloc"]])
+            samples.append((t["id"], r["observed_at"], member, epoch, r["calls"], r["total_exec_time"], None, cadence, t["id"], t["generation"]))
     except Exception as exc:
         logger.warning("Query collection failed (%s)", type(exc).__name__)
-        samples = [(t["id"], at, None, None, None, None, "Database statistics unavailable", cadence) for t in tracked]
+        samples = [(t["id"], at, None, None, None, None, "Database statistics unavailable", cadence, t["id"], t["generation"]) for t in tracked]
     await store_samples(samples)
 
 
 async def collection_loop():
     run = uuid.uuid4().hex
+    next_prune = 0
     while True:
         cadence = interval()
         start = time.monotonic()
         try:
+            if start >= next_prune:
+                await prune_samples(time.time())
+                next_prune = start + 3600
             await collect(run, cadence)
         except Exception as exc:
             logger.warning("Unable to collect query samples (%s)", type(exc).__name__)

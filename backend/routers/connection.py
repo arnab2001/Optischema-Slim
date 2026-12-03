@@ -8,6 +8,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from typing import Optional, Dict, Any
 
+from config import settings
 from connection_manager import connection_manager
 from storage import (
     save_connection,
@@ -43,6 +44,8 @@ async def connect_database(request: ConnectionRequest):
     """
     Connect to a database using a connection string.
     """
+    if settings.observation_only:
+        raise HTTPException(403, "Set DATABASE_URL and restart to change an observation-only connection.")
     success, error_message = await connection_manager.connect(request.connection_string)
     if success:
         return ConnectionResponse(success=True, message="Connected successfully")
@@ -55,7 +58,7 @@ async def disconnect_database():
     """
     Disconnect from the current database.
     """
-    await connection_manager.disconnect(forget=True)
+    await connection_manager.disconnect()
     return ConnectionResponse(success=True, message="Disconnected successfully")
 
 @router.get("/status")
@@ -80,6 +83,7 @@ async def get_status():
     
     return {
         "connected": is_healthy,
+        "observation_only": settings.observation_only,
         "current_config": {k: config[k] for k in ("host", "port", "database", "username", "ssl") if k in config} if config and is_healthy else None,
         "saved_connection_id": saved_connection_id,
         "connection_history": []  # For future implementation
@@ -99,6 +103,8 @@ async def save_current_connection(request: SaveConnectionRequest):
     Save a connection with a name. Can be current connection or a new one.
     If password is empty and we have a current connection, extract from connection string.
     """
+    if settings.observation_only:
+        raise HTTPException(403, "This operation is disabled in observation-only mode.")
     password = request.password
     
     # If password not provided, try to extract from current connection string
@@ -115,19 +121,7 @@ async def save_current_connection(request: SaveConnectionRequest):
                 except Exception as e:
                     logger.warning("Could not parse connection settings")
             
-            # Also try to get from storage (active_connection setting)
-            if not password:
-                from storage import get_setting
-                connection_string = await get_setting('active_connection')
-                if connection_string:
-                    from urllib.parse import urlparse, unquote
-                    try:
-                        parsed = urlparse(connection_string)
-                        if parsed.password:
-                            password = unquote(parsed.password)
-                    except Exception as e:
-                        logger.warning("Could not parse stored connection settings")
-    
+
     if not password:
         raise HTTPException(
             status_code=400, 
@@ -187,6 +181,8 @@ async def switch_to_saved_connection(connection_id: int):
     """
     Switch to a saved connection by ID.
     """
+    if settings.observation_only:
+        raise HTTPException(403, "This operation is disabled in observation-only mode.")
     connection = await get_connection_with_password(connection_id)
     if not connection:
         raise HTTPException(status_code=404, detail="Connection not found")
@@ -242,6 +238,8 @@ async def enable_extension(name: str):
     Enable a specific extension.
     """
     from services.extension_service import extension_service
+    if settings.observation_only:
+        raise HTTPException(403, "This operation is disabled in observation-only mode.")
     result = await extension_service.enable_extension(name)
     if result["success"]:
         return result
@@ -260,6 +258,8 @@ async def legacy_check_extension():
 async def legacy_enable_extension():
     """Legacy endpoint for backward compatibility."""
     from services.extension_service import extension_service
+    if settings.observation_only:
+        raise HTTPException(403, "This operation is disabled in observation-only mode.")
     result = await extension_service.enable_extension("pg_stat_statements")
     if result["success"]:
         return {"success": True, "message": "Extension enabled successfully"}
@@ -278,6 +278,8 @@ async def legacy_check_hypopg():
 async def legacy_enable_hypopg():
     """Legacy endpoint for backward compatibility."""
     from services.extension_service import extension_service
+    if settings.observation_only:
+        raise HTTPException(403, "This operation is disabled in observation-only mode.")
     result = await extension_service.enable_extension("hypopg")
     if result["success"]:
         return {"success": True, "message": "HypoPG extension enabled successfully"}

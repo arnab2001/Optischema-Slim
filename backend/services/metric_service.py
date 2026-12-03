@@ -10,6 +10,36 @@ from connection_manager import connection_manager
 logger = logging.getLogger(__name__)
 
 
+def tracking_preview(query):
+    """Use SQL tokens so previews omit values and avoid parser diagnostics."""
+    from sqlglot import Tokenizer, TokenType
+    from sqlglot.errors import TokenError
+
+    if not query or len(query) > 2000:
+        return None
+    try:
+        tokens = Tokenizer(dialect="postgres").tokenize(query)
+    except TokenError:
+        return None
+    if not tokens:
+        return None
+    token_types = [token.token_type for token in tokens]
+    operation = token_types[0]
+    relation_token = {
+        TokenType.SELECT: TokenType.FROM,
+        TokenType.DELETE: TokenType.FROM,
+        TokenType.INSERT: TokenType.INTO,
+        TokenType.UPDATE: TokenType.UPDATE,
+    }.get(operation)
+    if relation_token is None:
+        return None
+    if relation_token in token_types:
+        index = token_types.index(relation_token) + 1
+        if index < len(tokens) and tokens[index].token_type in (TokenType.VAR, TokenType.IDENTIFIER):
+            return f"{operation.name} · {tokens[index].text[:48]}"
+    return operation.name
+
+
 class MetricService:
     def _build_query_metrics_sql(self, include_system_queries: bool = False) -> tuple[str, str, str]:
         """
@@ -59,7 +89,10 @@ class MetricService:
         """
         
         # Build WHERE clause with conditional filtering
-        where_conditions = ["dbid=(SELECT oid FROM pg_database WHERE datname=current_database()) AND queryid IS NOT NULL"]
+        where_conditions = [
+            "dbid=(SELECT oid FROM pg_database WHERE datname=current_database()) AND queryid IS NOT NULL",
+            r"AND query !~* '\m(create|alter)\s+(user|role|group)\M'",
+        ]
         if not include_system_queries:
             where_conditions.extend([
                 "AND query NOT ILIKE 'EXPLAIN%'",
@@ -132,7 +165,7 @@ class MetricService:
                 rows = await conn.fetch(query)
                 
                 return {
-                    "metrics": [dict(row) for row in rows],
+                    "metrics": [dict(row, tracking_preview=tracking_preview(row["query"])) for row in rows],
                     "total_count": total_count,
                     **target,
                     "notice": " ".join(filter(None, (
@@ -453,12 +486,12 @@ class MetricService:
         try:
             async with pool.acquire() as conn:
                 # Build version-aware SQL (always include system for direct lookup)
-                select_clause, _, _ = self._build_query_metrics_sql(include_system_queries=True)
+                select_clause, where_clause, _ = self._build_query_metrics_sql(include_system_queries=True)
                 
                 query = f"""
                     SELECT {select_clause}
                     FROM pg_stat_statements
-                    WHERE dbid=(SELECT oid FROM pg_database WHERE datname=current_database()) AND CAST(queryid AS TEXT) = $1
+                    WHERE {where_clause} AND CAST(queryid AS TEXT) = $1
                     LIMIT 1
                 """
                 row = await conn.fetchrow(query, queryid)

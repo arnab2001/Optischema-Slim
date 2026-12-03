@@ -2,16 +2,15 @@
 FROM node:20-alpine AS frontend-builder
 WORKDIR /app
 
-# Increase memory and disable esbuild's internal parallelism to avoid crashes
+# Keep memory available for the Vite build.
 ENV NODE_OPTIONS="--max-old-space-size=4096"
-ENV ESBUILD_BINARY_PATH=/usr/local/bin/esbuild
 
 # Install build dependencies
 RUN apk add --no-cache libc6-compat python3 make g++
 
 # Copy package files
 COPY frontend/package*.json ./
-RUN npm ci
+RUN npm ci --legacy-peer-deps
 
 # Copy frontend source
 COPY frontend/ ./
@@ -59,6 +58,7 @@ RUN apt-get update && apt-get install -y \
 
 # Copy backend application code
 COPY backend/ .
+COPY demo/query_outcome.py ./demo/query_outcome.py
 
 # Copy static frontend files to 'static' directory
 # FastAPI serves these via StaticFiles

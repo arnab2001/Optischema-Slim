@@ -6,6 +6,7 @@ Exposes endpoints for fetching query metrics.
 from fastapi import APIRouter, HTTPException, Query
 from typing import List, Dict, Any, Optional
 
+from config import settings
 from services.metric_service import metric_service
 
 router = APIRouter(
@@ -59,6 +60,8 @@ async def reset_metrics():
     """
     Reset pg_stat_statements statistics.
     """
+    if settings.observation_only:
+        raise HTTPException(403, "Statistics reset is disabled in observation-only mode.")
     success = await metric_service.reset_stats()
     if not success:
         raise HTTPException(status_code=400, detail="Failed to reset statistics or extension not enabled")

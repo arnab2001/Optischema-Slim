@@ -4,6 +4,8 @@ import { useAppStore } from "@/store/appStore";
 import { Database, Search, ArrowUpDown } from "lucide-react";
 import { useState } from "react";
 
+import { trackingKey } from "./tracking-panel";
+
 interface QueryMetric {
     userid?: number;
     toplevel?: boolean | null;
@@ -19,6 +21,7 @@ interface QueryMetric {
 
 interface QueryGridProps {
     metrics: QueryMetric[];
+    trackedKeys: Set<string>;
     onTrack: (query: QueryMetric) => void;
     totalDbTime: number;
     loading: boolean;
@@ -36,6 +39,7 @@ export function QueryGrid({
     isConnected,
     onRowClick,
     onTrack,
+    trackedKeys,
 }: QueryGridProps) {
     const { theme } = useAppStore();
     const isDark = theme === "dark";
@@ -60,15 +64,6 @@ export function QueryGrid({
     };
 
     // Highlight SQL keywords
-    const highlightSQL = (sql: string) => {
-        const keywords = ["SELECT", "FROM", "WHERE", "JOIN", "LEFT", "RIGHT", "INNER", "ON", "AND", "OR", "ORDER BY", "GROUP BY", "LIMIT", "INSERT", "UPDATE", "DELETE"];
-        let highlighted = sql;
-        keywords.forEach(kw => {
-            const regex = new RegExp(`\\b${kw}\\b`, "gi");
-            highlighted = highlighted.replace(regex, `<span class="text-blue-500 font-semibold">${kw}</span>`);
-        });
-        return highlighted;
-    };
 
     if (!isConnected) {
         return (
@@ -157,10 +152,9 @@ export function QueryGrid({
                                         <div
                                             className={`font-mono text-[11px] truncate max-w-lg ${isDark ? "text-slate-200" : "text-slate-800"
                                                 }`}
-                                            dangerouslySetInnerHTML={{
-                                                __html: highlightSQL(m.query.substring(0, 100) + (m.query.length > 100 ? "..." : ""))
-                                            }}
-                                        />
+                                        >
+                                            {m.query.slice(0, 100)}{m.query.length > 100 ? "…" : ""}
+                                        </div>
                                     </td>
                                     <td className="px-6 py-5">
                                         {(() => {
@@ -217,7 +211,7 @@ export function QueryGrid({
                                         <button type="button" className="underline" onClick={event => {
                                             event.stopPropagation();
                                             onTrack(m);
-                                        }}>Track query</button>
+                                        }}>{trackedKeys.has(trackingKey(m)) ? "Tracking" : "Track query"}</button>
                                     </td>
                                 </tr>
                             );

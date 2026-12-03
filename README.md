@@ -32,9 +32,9 @@ OptiSchema Slim now ships as a **single ~390MB Docker image** containing both th
 *   **Model Agnostic**: Use Ollama (SQLCoder) locally, or bring your own OpenAI/Gemini/DeepSeek keys.
 *   **All-In-One**: Single container, single port (8080), built-in static UI serving.
 
-### Measure a query before and after deployment
+### Verify a PostgreSQL query change
 
-Run a local workload, add an index, and inspect the observed change in milliseconds per call. The demo includes a regression and a statistics reset. [Query outcome quickstart](demo/query-outcome.md)
+Track a query, mark a deployment and share the observed result in a migration PR. The outcome demo uses a disposable PostgreSQL database and needs no model key. For a versioned image or a local build of the release candidate, follow the [outcome quickstart](demo/query-outcome.md).
 
 ### 🚀 Quickstart Guide
 

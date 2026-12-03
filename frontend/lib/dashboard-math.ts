@@ -3,6 +3,7 @@ export interface QueryMetric {
     userid?: number;
     toplevel?: boolean | null;
     queryid: string;
+    tracking_preview?: string;
     query: string;
     calls: number;
     total_time: number;

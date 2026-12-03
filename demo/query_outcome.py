@@ -12,10 +12,15 @@ async def main():
     conn = await asyncpg.connect(os.environ["DATABASE_URL"])
     if await conn.fetchval("SELECT current_database()") != "optischema_outcome_demo":
         raise RuntimeError("This fixture requires the isolated outcome demo database.")
+    seed_only = os.environ.get("DEMO_SEED_ONLY") == "1"
+    if seed_only:
+        await conn.execute("CREATE EXTENSION IF NOT EXISTS pg_stat_statements")
     async with httpx.AsyncClient(base_url=os.environ["DEMO_APP_URL"], timeout=10) as api:
         for scenario, expected in [("add_index", "Improvement"), ("drop_index", "Regression"), ("reset", "Inconclusive"), ("selective_reset", "Inconclusive")]:
+            if seed_only and scenario != "add_index":
+                break
             table = "demo_" + scenario
-            await conn.execute(f"CREATE TABLE {table} AS SELECT i AS id FROM generate_series(1,150000) i")
+            await conn.execute(f"CREATE TABLE IF NOT EXISTS {table} AS SELECT i AS id FROM generate_series(1,150000) i")
             await conn.execute(f"ANALYZE {table}")
             index = f"CREATE INDEX {table}_idx ON {table}(id)"
             if scenario == "drop_index":
@@ -27,6 +32,12 @@ async def main():
             key = {k: row[k] for k in ("userid", "queryid", "toplevel")}
             track = (await api.post("/api/tracking", json={**key, "target":metrics["target"]})).raise_for_status().json()
             path = "/api/tracking/" + str(track["id"])
+            if seed_only:
+                existing = await api.get(path + "/report")
+                if existing.is_success and existing.json()["status"] == "Improvement":
+                    print("The seeded investigation already exists.", flush=True)
+                    break
+                await conn.execute(f"DROP INDEX IF EXISTS {table}_idx")
 
             async def workload(after):
                 # Match the fixture windows to completed polls. A busy machine

@@ -16,7 +16,8 @@ async def test_duplicate_sample(tmp_path, monkeypatch):
     import aiosqlite
     monkeypatch.setattr(storage, "DB_PATH", str(tmp_path / "history.sqlite"))
     await storage.init_db()
-    sample = (1, 100, "member", "epoch", 0, 0, None, 30)
+    track_id = await save_track("target", "17", 10, True)
+    sample = (track_id, 100, "member", "epoch", 0, 0, None, 30, track_id, 0)
     await store_samples([sample, sample])
     async with aiosqlite.connect(storage.DB_PATH) as db:
         assert await (await db.execute("SELECT count(*) FROM query_samples")).fetchone() == (1,)
@@ -107,3 +108,44 @@ def test_compare_checks_samples_in_the_warmup_gap():
     report = compare(before, after, (0, 30), (90, 120), bridge=warmup)
     assert report["status"] == "Inconclusive"
     assert "Statement counters reset" in report["reason"]
+
+
+@pytest.mark.asyncio
+async def test_collection_rejects_old_generation_and_prunes(tmp_path, monkeypatch):
+    import aiosqlite
+    from services.collector import RETENTION_SECONDS, prune_samples, store_samples
+
+    monkeypatch.setattr(storage, "DB_PATH", str(tmp_path / "history.sqlite"))
+    await storage.init_db()
+    track = await save_track("target", "42", 10, True)
+    async with aiosqlite.connect(storage.DB_PATH) as db:
+        await db.execute("UPDATE tracked_queries SET generation=2 WHERE id=?", (track,))
+        await db.commit()
+    await store_samples([
+        (track, 200, "member", "epoch", 10, 30, None, 30, track, 0),
+        (track, 100, "member", "epoch", 10, 30, None, 30, track, 2),
+        (track, 300, "member", "epoch", 20, 40, None, 30, track, 2),
+    ])
+    await prune_samples(RETENTION_SECONDS + 150)
+    async with aiosqlite.connect(storage.DB_PATH) as db:
+        rows = await (await db.execute("SELECT at FROM query_samples")).fetchall()
+        assert rows == [(300,)]
+
+
+def test_two_collectors_cannot_own_same_history(tmp_path, monkeypatch):
+    from services.collector import collector_ownership
+
+    monkeypatch.setattr(storage, "DB_PATH", str(tmp_path / "history.sqlite"))
+    with collector_ownership():
+        with pytest.raises(RuntimeError, match="owns this history"):
+            with collector_ownership():
+                pytest.fail("Second collector acquired the lock")
+    with collector_ownership():
+        pass
+
+
+def test_redacted_tracking_preview():
+    from services.metric_service import tracking_preview
+
+    assert tracking_preview("SELECT 'secret' FROM orders -- private comment") == "SELECT · orders"
+    assert tracking_preview("SET PASSWORD = 'secret'") is None

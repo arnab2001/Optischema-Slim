@@ -13,12 +13,43 @@ type Report = {
 const show = (n: number|null) => n == null ? "—" : n.toLocaleString(undefined, {maximumFractionDigits: 3});
 const when = (t: number) => new Date(t * 1000).toLocaleString();
 
+function markdown(report: Report) {
+  const safe = (value: string) => value.replace(/[\\\x60*_{}\[\]<>|]/g, character => "\\" + character).replace(/\s+/g, " ");
+  const iso = (time: number) => new Date(time * 1000).toISOString();
+  const c = report.change;
+  const lines = [
+    "### PostgreSQL query outcome",
+    "",
+    "**" + report.status + "** · " + safe(c.reference),
+    "",
+    "Source: `" + report.source + "` · " + report.units + " · Deployed " + iso(c.deployed),
+    "",
+    "| Window (UTC) | Calls | Samples | Covered seconds | Mean " + report.units + " |",
+    "| --- | ---: | ---: | ---: | ---: |",
+  ];
+  for (const [label, start, end, summary] of [
+    ["Baseline", c.before_start, c.before_end, report.baseline],
+    ["Comparison", c.after_start, c.after_end, report.comparison],
+  ] as const) {
+    lines.push("| " + label + " " + iso(start) + " → " + iso(end) + " | " +
+      [summary.calls, summary.samples, show(summary.covered_seconds), show(summary.mean_ms)].join(" | ") + " |");
+  }
+  lines.push("", report.reason ? safe(report.reason) :
+    "Observed change: " + show(report.difference_ms) + " " + report.units +
+      (report.difference_pct == null ? "" : " (" + show(report.difference_pct) + "%)"));
+  return lines.join("\n");
+}
+
 export function OutcomeReport({id, revision}: {id: number; revision: number}) {
   const [report, setReport] = useState<Report|null>(null);
   const [message, setMessage] = useState("");
+  const [copyStatus, setCopyStatus] = useState("");
   const [refresh, setRefresh] = useState(0);
   useEffect(() => {
     const abort = new AbortController();
+    setReport(null);
+    setMessage("Loading report…");
+    setCopyStatus("");
     async function load() {
       try {
         const res = await fetch((import.meta.env.VITE_API_URL || "") + "/api/tracking/" + id + "/report", {signal: abort.signal});
@@ -44,7 +75,7 @@ export function OutcomeReport({id, revision}: {id: number; revision: number}) {
     {time:c.deployed, mean_ms:null, calls_per_second:null},
     ...report.comparison.intervals.map(i => ({...i, time:i.end})),
   ];
-  return <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+  return <section className="min-w-0 space-y-4 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
     <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="text-base font-semibold">Observed query performance</h3>
       <button className="underline" onClick={() => setRefresh(n => n + 1)}>Refresh report</button></div>
     <p role="status">{message}</p>
@@ -55,7 +86,7 @@ export function OutcomeReport({id, revision}: {id: number; revision: number}) {
       </div>
       <p>{report.reason || ("Change in mean execution time: " + show(report.difference_ms) + " ms/call (" +
         (report.difference_pct == null ? "percentage unavailable" : show(report.difference_pct) + "%") + ").")}</p>
-      <p>Deployed {when(c.deployed)}. Times shown in {Intl.DateTimeFormat().resolvedOptions().timeZone}.</p>
+      <p>Deployed {when(c.deployed)}. Times shown in {Intl.DateTimeFormat().resolvedOptions().timeZone}. Source {report.source}.</p>
       <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700"><table className="w-full text-left [&_td]:px-3 [&_td]:py-2 [&_th]:px-3 [&_th]:py-2"><caption className="sr-only">Observed window coverage and latency</caption>
         <thead className="bg-slate-50 dark:bg-slate-800"><tr>{["Window","From","To","Calls","Samples","Covered seconds","Mean ms/call"].map(h => <th key={h}>{h}</th>)}</tr></thead>
         <tbody>{(["baseline","comparison"] as const).map((w,i) => <tr key={w}><th>{w}</th>
@@ -79,7 +110,17 @@ export function OutcomeReport({id, revision}: {id: number; revision: number}) {
         <table className="text-left w-full"><thead><tr>{["Start","End","Mean ms/call","Calls/s","Evidence"].map(h => <th key={h}>{h}</th>)}</tr></thead>
           <tbody>{intervals.map(i => <tr key={i.start}><td>{when(i.start)}</td><td>{when(i.end)}</td><td>{show(i.mean_ms)}</td><td>{show(i.calls_per_second)}</td><td>{i.reason || "Observed"}</td></tr>)}</tbody>
         </table></div></details>
-      <button className="rounded-md bg-blue-700 px-3 py-2 font-medium text-white hover:bg-blue-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600" onClick={download}>Export report as JSON</button>
+      <div className="flex flex-wrap items-center gap-3">
+        <button className="rounded-md bg-blue-700 px-3 py-2 font-medium text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(markdown(report));
+              setCopyStatus("PR summary copied.");
+            } catch { setCopyStatus("Clipboard unavailable. Export the JSON report instead."); }
+          }}>Copy PR summary</button>
+        <button className="underline" onClick={download}>Export report as JSON</button>
+        <span role="status">{copyStatus}</span>
+      </div>
     </>}
   </section>;
 }

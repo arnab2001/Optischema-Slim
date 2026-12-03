@@ -1,6 +1,6 @@
 "use client";
 
-import { ReactNode } from "react";
+import { ReactNode, useEffect, useState } from "react";
 import { Sidebar } from "./sidebar";
 import { TopBar } from "./top-bar";
 import { useAppStore } from "@/store/appStore";
@@ -14,22 +14,29 @@ interface AppShellProps {
 export function AppShell({ children }: AppShellProps) {
     const { isSidebarCollapsed, theme } = useAppStore();
 
+    const [compact, setCompact] = useState(() => window.matchMedia("(max-width: 639px)").matches);
+    useEffect(() => {
+        const media = window.matchMedia("(max-width: 639px)");
+        const sync = () => setCompact(media.matches);
+        media.addEventListener("change", sync);
+        return () => media.removeEventListener("change", sync);
+    }, []);
     return (
         <div className={`min-h-screen ${theme === "dark" ? "dark bg-slate-900" : "bg-slate-50"}`}>
             <Toaster position="top-right" richColors />
 
             <div className="flex h-screen overflow-hidden">
                 {/* Sidebar */}
-                <Sidebar />
+                <Sidebar compact={compact} />
 
                 {/* Main Content */}
-                <div className={`flex-1 flex flex-col transition-all duration-300 ${isSidebarCollapsed ? "ml-16" : "ml-64"
+                <div className={`min-w-0 flex-1 flex flex-col transition-all duration-300 ${compact || isSidebarCollapsed ? "ml-16" : "ml-64"
                     }`}>
                     {/* Top Bar */}
                     <TopBar />
 
                     {/* Page Content */}
-                    <main className="flex-1 overflow-auto p-4">
+                    <main className="min-w-0 flex-1 overflow-auto p-2 sm:p-4">
                         {children}
                     </main>
                 </div>

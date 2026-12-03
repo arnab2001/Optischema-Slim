@@ -39,6 +39,7 @@ async def get_settings():
     """Get all user settings."""
     settings = await get_all_settings()
     settings.pop("active_connection", None)
+    settings.pop("connection_encryption_key", None)
     return settings
 
 @router.post("/settings")

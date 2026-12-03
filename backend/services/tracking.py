@@ -4,6 +4,13 @@ import storage
 from connection_manager import connection_manager
 
 
+MAX_TRACKED_QUERIES = 50
+
+
+class TrackLimitReached(Exception):
+    pass
+
+
 IDENTITY_NOTICE = "Tracking needs database identity access. Ask your DBA about EXECUTE on pg_catalog.pg_control_system()."
 
 
@@ -23,12 +30,20 @@ def target_name():
 async def save_track(target, queryid, userid, toplevel):
     async with aiosqlite.connect(storage.DB_PATH) as db:
         key = (target, queryid, userid, toplevel)
-        await db.execute("INSERT OR IGNORE INTO tracked_queries(target,queryid,userid,toplevel) VALUES(?,?,?,?)", key)
-        row = await (await db.execute(
+        await db.execute("BEGIN IMMEDIATE")
+        existing = await (await db.execute(
             "SELECT id FROM tracked_queries WHERE target=? AND queryid=? AND userid=? AND toplevel=?", key
         )).fetchone()
+        if existing:
+            return existing[0]
+        count = await (await db.execute("SELECT count(*) FROM tracked_queries WHERE target=?", (target,))).fetchone()
+        if count[0] >= MAX_TRACKED_QUERIES:
+            raise TrackLimitReached()
+        cursor = await db.execute(
+            "INSERT INTO tracked_queries(target,queryid,userid,toplevel) VALUES(?,?,?,?)", key
+        )
         await db.commit()
-        return row[0]
+        return cursor.lastrowid
 
 
 async def tracks(target):

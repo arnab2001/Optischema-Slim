@@ -44,7 +44,7 @@ async def _decommission_snapshot_loop():
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
+async def _lifespan(app: FastAPI):
     """Application lifespan manager."""
     # Startup
     logger.info("Starting OptiSchema backend...")
@@ -72,19 +72,31 @@ async def lifespan(app: FastAPI):
 
     logger.info("OptiSchema backend started successfully")
 
-    yield
+    try:
+        yield
+    finally:
 
-    # Shutdown
-    logger.info("Shutting down OptiSchema backend...")
-    snapshot_task.cancel()
-    collector.cancel()
-    await asyncio.gather(collector, snapshot_task, return_exceptions=True)
+        # Shutdown
+        logger.info("Shutting down OptiSchema backend...")
+        snapshot_task.cancel()
+        collector.cancel()
+        await asyncio.gather(collector, snapshot_task, return_exceptions=True)
 
-    # Close target database connection pool
-    await connection_manager.disconnect()
-    logger.info("Target database connection pool closed")
+        # Close target database connection pool
+        await connection_manager.disconnect()
+        logger.info("Target database connection pool closed")
 
-    logger.info("OptiSchema backend shutdown complete")
+        logger.info("OptiSchema backend shutdown complete")
+
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    from services.collector import collector_ownership
+
+    with collector_ownership():
+        async with _lifespan(app):
+            yield
 
 
 # Create FastAPI application

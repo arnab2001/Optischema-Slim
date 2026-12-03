@@ -10,7 +10,6 @@ from asyncpg import Pool, Connection
 from typing import Optional, Dict, Any, Tuple
 from urllib.parse import urlparse, parse_qs
 
-from storage import get_setting, set_setting
 
 logger = logging.getLogger(__name__)
 
@@ -144,7 +143,6 @@ class ConnectionManager:
             parsed_config['host'] = original_host
             parsed_config['port'] = original_port
             
-            await set_setting("active_connection", connection_string)
             self._pool = pool
             self._config = {
                 "target_id": target_id,
@@ -164,16 +162,7 @@ class ConnectionManager:
 
     async def get_pool(self) -> Optional[Pool]:
         """Get the current connection pool."""
-        if self._pool:
-            return self._pool
-            
-        async with self._lock:
-            if self._pool:
-                return self._pool
-            connection_string = await get_setting('active_connection')
-            if connection_string:
-                await self._connect(connection_string)
-            return self._pool
+        return self._pool
 
     def current_pool(self) -> Optional[Pool]:
         return self._pool
@@ -185,10 +174,8 @@ class ConnectionManager:
             return await pool.acquire()
         return None
 
-    async def disconnect(self, *, forget=False):
+    async def disconnect(self):
         async with self._lock:
-            if forget:
-                await set_setting("active_connection", None)
             if self._pool:
                 await self._pool.close()
             self._pool = None

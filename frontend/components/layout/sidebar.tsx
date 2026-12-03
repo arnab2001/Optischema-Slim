@@ -36,8 +36,9 @@ const navItems = [
     { href: "/settings", label: "Settings", icon: Settings },
 ];
 
-export function Sidebar() {
-    const { isSidebarCollapsed, toggleSidebar, theme } = useAppStore();
+export function Sidebar({compact = false}: {compact?: boolean}) {
+    const { isSidebarCollapsed: collapsed, toggleSidebar, theme } = useAppStore();
+    const isSidebarCollapsed = compact || collapsed;
     const { isConnected, connectionString, syncStatus } = useConnectionStore();
     const { pathname } = useLocation();
     const [connectionDropdownOpen, setConnectionDropdownOpen] = useState(false);
@@ -296,7 +297,7 @@ export function Sidebar() {
                 {/* Collapse Toggle */}
                 <div className={`p-3 border-t ${isDark ? "border-slate-700" : "border-slate-200"}`}>
                     <button
-                        onClick={toggleSidebar}
+                        onClick={toggleSidebar} disabled={compact}
                         className={`w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg transition-colors ${isDark
                             ? "text-slate-400 hover:text-white hover:bg-slate-700"
                             : "text-slate-500 hover:text-slate-700 hover:bg-slate-100"

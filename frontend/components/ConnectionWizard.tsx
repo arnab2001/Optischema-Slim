@@ -91,7 +91,6 @@ export default function ConnectionWizard({ isOpen, onClose, onConnect, currentCo
   }
 
   const handleConnect = async () => {
-    localStorage.setItem('optischema_connection', JSON.stringify(config))
     await onConnect(config)
     onClose()
   }

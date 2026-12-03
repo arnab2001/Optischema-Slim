@@ -12,6 +12,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel
 
+from config import settings
 from connection_manager import connection_manager
 
 logger = logging.getLogger(__name__)
@@ -112,6 +113,8 @@ async def clear_cart(request: ClearRequest):
 
 @router.post("/apply")
 async def apply_cart(request: ApplyRequest):
+    if settings.observation_only:
+        raise HTTPException(403, "Applying changes is disabled in observation-only mode.")
     """
     Apply all cart items in a single database transaction.
     CONCURRENTLY is stripped because it's not allowed inside a transaction block.
