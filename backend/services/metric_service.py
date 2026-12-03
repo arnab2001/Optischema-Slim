@@ -476,11 +476,11 @@ class MetricService:
             logger.error(f"Error resetting stats: {e}")
             return False
 
-    async def fetch_single_query(self, queryid: str) -> Optional[Dict[str, Any]]:
+    async def fetch_single_query(self, queryid: str, *, pool=None, userid=None, toplevel=None) -> Optional[Dict[str, Any]]:
         """
         Fetch a single query's metrics by queryid.
         """
-        pool = await connection_manager.get_pool()
+        pool = pool or await connection_manager.get_pool()
         if not pool:
             return None
             
@@ -493,9 +493,11 @@ class MetricService:
                     SELECT {select_clause}
                     FROM pg_stat_statements
                     WHERE {where_clause} AND CAST(queryid AS TEXT) = $1
+                      AND ($2::bigint IS NULL OR userid::bigint = $2)
+                      AND ($3::boolean IS NULL OR (to_jsonb(pg_stat_statements)->>'toplevel')::boolean = $3)
                     LIMIT 1
                 """
-                row = await conn.fetchrow(query, queryid)
+                row = await conn.fetchrow(query, queryid, userid, toplevel)
                 return dict(row) if row else None
         except Exception as e:
             logger.error(f"Error fetching single query {queryid}: {e}")

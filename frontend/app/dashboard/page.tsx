@@ -1,10 +1,10 @@
 "use client";
 
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ChartsRow } from "@/components/dashboard/charts-row";
 import { AppShell } from "@/components/layout/app-shell";
 import { useConnectionStore } from "@/store/connectionStore";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQueryMetrics, queryMetricsApi } from "@/hooks/useQueryMetrics";
 import { trackingKey, trackingApi } from "@/components/dashboard/tracking-panel";
 import { QueryGrid } from "@/components/dashboard/query-grid";
@@ -13,9 +13,18 @@ import { useAppStore } from "@/store/appStore";
 import { QueryMetric } from "@/lib/dashboard-math";
 import { ArrowUpRight, Search, X } from "lucide-react";
 
+function queryLink(target: string, query: QueryMetric) {
+  if (!target || query.userid == null || query.toplevel == null) return null;
+  return new URLSearchParams({
+    query: query.queryid, target, userid: String(query.userid), toplevel: String(query.toplevel),
+  });
+}
+
 export default function DashboardPage() {
   const navigate = useNavigate();
   const {hash} = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const trigger = useRef<HTMLElement | null>(null);
   useEffect(() => {
     if (hash === "#query-explorer") document.getElementById("query-explorer")?.scrollIntoView();
   }, [hash]);
@@ -108,28 +117,44 @@ export default function DashboardPage() {
   // Calculate total DB time for impact calculation
   const totalDbTime = metrics.reduce((sum, m) => sum + m.total_time, 0);
 
-  // Find selected query for inspector
-  const [fetchedQuery, setFetchedQuery] = useState<QueryMetric | null>(null);
-  const selectedQuery = metrics.find(m => m.queryid === selectedQueryId);
+  const linkedQueryId = searchParams.get("query");
+  const inspectorId = linkedQueryId || selectedQueryId;
+  const queryScope = linkedQueryId ? searchParams.toString() : "";
+  const inspectorKey = JSON.stringify([target, inspectorId, queryScope]);
+  const [detail, setDetail] = useState<{key: string; query?: QueryMetric; error?: string} | null>(null);
+  const selected = detail?.key === inspectorKey ? detail : null;
 
-  // If we have a selectedQueryId but it's not in our current top list (e.g. from Deep Dive),
-  // fetch it directly from the backend.
   useEffect(() => {
-    if (selectedQueryId && !selectedQuery && fetchedQuery?.queryid !== selectedQueryId) {
-      const fetchOne = async () => {
-        try {
-          const res = await fetch(`${queryMetricsApi}/api/metrics/${selectedQueryId}`);
-          if (res.ok) {
-            const data = await res.json();
-            setFetchedQuery(data);
-          }
-        } catch (e) {
-          console.error("Failed to fetch query detail for deep dive", e);
-        }
-      };
-      fetchOne();
+    if (!isConnected || !inspectorId) return;
+    const controller = new AbortController();
+    async function load() {
+      try {
+        const path = "/api/metrics/" + encodeURIComponent(inspectorId!) + (queryScope ? "?" + queryScope : "");
+        const response = await fetch(queryMetricsApi + path, {signal: controller.signal});
+        const result = await response.json();
+        if (!response.ok) throw Error(typeof result.message === "string" ? result.message : "Could not open this query.");
+        if (!controller.signal.aborted) setDetail({key: inspectorKey, query: result});
+      } catch (error) {
+        if (!controller.signal.aborted) setDetail({key: inspectorKey,
+          error: error instanceof Error ? error.message : "Could not open this query."});
+      }
     }
-  }, [selectedQueryId, selectedQuery]);
+    void load();
+    return () => controller.abort();
+  }, [isConnected, inspectorId, inspectorKey, queryScope]);
+
+  function closeInspector() {
+    setSelectedQueryId(null);
+    setDetail(null);
+    if (linkedQueryId) setSearchParams({}, {replace: true});
+  }
+
+  function focusAfterInspector() {
+    const element = trigger.current?.isConnected ? trigger.current : document.getElementById("query-explorer");
+    element?.focus();
+  }
+
+  const link = selected?.query ? queryLink(target, selected.query) : null;
 
   return (
     <AppShell>
@@ -154,7 +179,7 @@ export default function DashboardPage() {
           {/* Left: Title & Quick Stats */}
           <div className="flex items-center gap-4">
             <div>
-              <h2 id="query-explorer" className={`text-lg font-bold leading-tight ${isDark ? "text-white" : "text-slate-800"}`}>
+              <h2 id="query-explorer" tabIndex={-1} className={`text-lg font-bold leading-tight ${isDark ? "text-white" : "text-slate-800"}`}>
                 Query Impact Explorer
               </h2>
               <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
@@ -260,22 +285,34 @@ export default function DashboardPage() {
           totalDbTime={totalDbTime}
           loading={loading}
           isConnected={isConnected}
-          onRowClick={(queryId) => {
-            setFetchedQuery(null); // Clear manual fetch when browsing normally
-            setSelectedQueryId(queryId);
+          onRowClick={(query, button) => {
+            trigger.current = button ?? null;
+            setDetail(null);
+            const params = queryLink(target, query);
+            if (params) {
+              setSelectedQueryId(null);
+              setSearchParams(params);
+            } else {
+              setSearchParams({}, {replace: true});
+              setSelectedQueryId(query.queryid);
+            }
           }}
         />
       </div>
 
-      {/* Inspector Slide-Over */}
-      <InspectorSheet
-        query={selectedQuery || fetchedQuery}
-        isOpen={!!selectedQueryId && (!!selectedQuery || !!fetchedQuery)}
-        onClose={() => {
-          setSelectedQueryId(null);
-          setFetchedQuery(null);
-        }}
-      />
+      {inspectorId && !selected?.query && (
+        <div role="status" className="mt-3 flex items-center gap-3 text-sm">
+          <span>{selected?.error || (isConnected ? "Loading query details…" : "Connect to the database for this query link.")}</span>
+          <button type="button" className="underline" onClick={closeInspector}>Dismiss</button>
+        </div>
+      )}
+      {selected?.query && <InspectorSheet key={inspectorKey}
+        query={selected.query}
+        isOpen
+        shareUrl={link ? new URL("/dashboard?" + link, window.location.origin).href : undefined}
+        onClose={closeInspector}
+        onCloseFocus={focusAfterInspector}
+      />}
     </AppShell>
   );
 }

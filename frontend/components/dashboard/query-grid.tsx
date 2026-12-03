@@ -26,7 +26,7 @@ interface QueryGridProps {
     totalDbTime: number;
     loading: boolean;
     isConnected: boolean;
-    onRowClick: (queryId: string) => void;
+    onRowClick: (query: QueryMetric, trigger?: HTMLElement) => void;
 }
 
 type SortField = "total_time" | "mean_time" | "calls" | "rows";
@@ -141,7 +141,7 @@ export function QueryGrid({
                             return (
                                 <tr
                                     key={`${m.queryid}-${idx}`}
-                                    onClick={() => onRowClick(m.queryid)}
+                                    onClick={() => onRowClick(m)}
                                     className={`group cursor-pointer transition-all duration-150 ${isDark
                                         ? "hover:bg-slate-700/50"
                                         : "hover:bg-blue-50/40"
@@ -152,7 +152,7 @@ export function QueryGrid({
                                             className={`max-w-lg truncate text-left font-mono text-[11px] hover:underline ${isDark ? "text-slate-200" : "text-slate-800"}`}
                                             onClick={event => {
                                                 event.stopPropagation();
-                                                onRowClick(m.queryid);
+                                                onRowClick(m, event.currentTarget);
                                             }}
                                         >
                                             {m.query.slice(0, 100)}{m.query.length > 100 ? "…" : ""}

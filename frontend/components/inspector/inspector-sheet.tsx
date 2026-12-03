@@ -2,6 +2,7 @@
 
 import { useAppStore } from "@/store/appStore";
 import { X, Copy, ExternalLink, Code, BarChart3, Table2, Zap, Info, Play, ShoppingCart, Check } from "lucide-react";
+import * as Dialog from "@radix-ui/react-dialog";
 import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
@@ -23,6 +24,8 @@ interface InspectorSheetProps {
     query: QueryMetric | null;
     isOpen: boolean;
     onClose: () => void;
+    shareUrl?: string;
+    onCloseFocus: () => void;
 }
 
 type Tab = "sql" | "plan" | "stats";
@@ -147,7 +150,7 @@ function InspectorCartButton({ analysisResult, query }: { analysisResult: any; q
     );
 }
 
-export function InspectorSheet({ query, isOpen, onClose }: InspectorSheetProps) {
+export function InspectorSheet({ query, isOpen, onClose, shareUrl, onCloseFocus }: InspectorSheetProps) {
     const { theme } = useAppStore();
     const isDark = theme === "dark";
     const [activeTab, setActiveTab] = useState<Tab>("sql");
@@ -194,18 +197,13 @@ export function InspectorSheet({ query, isOpen, onClose }: InspectorSheetProps) 
         }
     }, [query?.queryid]);
 
-    // Handle escape key
-    useEffect(() => {
-        const handleEsc = (e: KeyboardEvent) => {
-            if (e.key === "Escape") onClose();
-        };
-        window.addEventListener("keydown", handleEsc);
-        return () => window.removeEventListener("keydown", handleEsc);
-    }, [onClose]);
-
-    const copyToClipboard = (text: string, label: string) => {
-        navigator.clipboard.writeText(text);
-        toast.success(`${label} copied to clipboard`);
+    const copyToClipboard = async (text: string, label: string) => {
+        try {
+            await navigator.clipboard.writeText(text);
+            toast.success(`${label} copied to clipboard`);
+        } catch {
+            toast.error(`Could not copy ${label.toLowerCase()}.`);
+        }
     };
 
     const formatSQL = (sql: string) => {
@@ -307,22 +305,18 @@ export function InspectorSheet({ query, isOpen, onClose }: InspectorSheetProps) 
     ];
 
     return (
-        <>
-            {/* Backdrop */}
-            <div
-                className="fixed inset-0 bg-black/40 backdrop-blur-sm z-40 transition-opacity"
-                onClick={onClose}
-            />
-
-            {/* Sheet */}
-            <div className={`fixed right-0 top-0 h-full w-full max-w-2xl z-50 shadow-2xl transform transition-transform duration-300 ${isOpen ? "translate-x-0" : "translate-x-full"
-                } ${isDark ? "bg-slate-900" : "bg-white"}`}>
+        <Dialog.Root open={isOpen} onOpenChange={open => { if (!open) onClose(); }}>
+          <Dialog.Portal>
+            <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm" />
+            <Dialog.Content aria-describedby={undefined}
+                onCloseAutoFocus={event => { event.preventDefault(); onCloseFocus(); }}
+                className={`fixed right-0 top-0 z-50 h-full w-full max-w-2xl shadow-2xl ${isDark ? "bg-slate-900" : "bg-white"}`}>
                 {/* Header */}
                 <div className={`h-16 flex items-center justify-between px-6 border-b ${isDark ? "border-slate-800" : "border-slate-200"
                     }`}>
                     <div className="flex items-center gap-4">
                         <div className="flex flex-col">
-                            <span className={`text-[10px] uppercase font-bold tracking-[0.2em] ${isDark ? "text-slate-500" : "text-slate-400"}`}>Query Inspector</span>
+                            <Dialog.Title className={`text-[10px] uppercase font-bold tracking-[0.2em] ${isDark ? "text-slate-500" : "text-slate-400"}`}>Query Inspector</Dialog.Title>
                             <span className={`font-mono text-xl font-black ${isDark ? "text-white" : "text-slate-900"}`}>
                                 QID:{query.queryid.substring(0, 12).toUpperCase()}
                             </span>
@@ -337,14 +331,14 @@ export function InspectorSheet({ query, isOpen, onClose }: InspectorSheetProps) 
                         </button>
                     </div>
                     <div className="flex items-center gap-2">
-                        <button
-                            onClick={() => copyToClipboard(window.location.href, "Link")}
+                        {shareUrl && <button
+                            onClick={() => copyToClipboard(shareUrl, "Link")}
                             className={`p-2 rounded-lg hover:bg-opacity-10 transition-colors ${isDark ? "text-slate-400 hover:bg-white" : "text-slate-500 hover:bg-black"
                                 }`}
                             title="Copy link"
                         >
                             <ExternalLink className="w-5 h-5" />
-                        </button>
+                        </button>}
                         <button
                             onClick={onClose}
                             aria-label="Close query inspector"
@@ -720,7 +714,8 @@ export function InspectorSheet({ query, isOpen, onClose }: InspectorSheetProps) 
                         </div>
                     )}
                 </div>
-            </div>
-        </>
+            </Dialog.Content>
+          </Dialog.Portal>
+        </Dialog.Root>
     );
 }
