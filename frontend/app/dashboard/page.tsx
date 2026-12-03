@@ -25,10 +25,15 @@ export default function DashboardPage() {
   const [showCharts, setShowCharts] = useState(true);
 
   const [target, setTarget] = useState("");
+  const [targetLabel, setTargetLabel] = useState("");
   const [notice, setNotice] = useState("");
   const [trackingMessage, setTrackingMessage] = useState("");
 
   async function trackQuery(query: QueryMetric) {
+    if (!target) {
+      setTrackingMessage(notice || "Refresh the query list after connecting to a database.");
+      return;
+    }
     if (query.toplevel == null) {
       setTrackingMessage("Tracking requires pg_stat_statements 1.9 or later. Ask your DBA to check the extension version.");
       return;
@@ -39,7 +44,7 @@ export default function DashboardPage() {
         body: JSON.stringify({target, queryid: query.queryid, userid: query.userid, toplevel: query.toplevel}),
       });
       const data = await response.json();
-      setTrackingMessage(response.ok ? "Tracking query " + query.queryid + " on " + target : (data.message || data.detail || "Refresh and retry."));
+      setTrackingMessage(response.ok ? "Tracking query " + query.queryid + " on " + targetLabel : (data.message || data.detail || "Refresh and retry."));
       if (response.ok) window.dispatchEvent(new CustomEvent("tracking-updated", {detail: data.id}));
     } catch {
       setTrackingMessage("Could not reach OptiSchema. Check your connection and retry.");
@@ -73,6 +78,7 @@ export default function DashboardPage() {
       if (metricsRes.ok) {
         const data = await metricsRes.json();
         setTarget(data.target || "");
+        setTargetLabel(data.target_label || "");
         setNotice(data.notice || "");
         setMetrics(data.metrics || []);
         setFilteredMetrics(data.metrics || []);
@@ -301,7 +307,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Query Grid */}
-        <p role="status">{isConnected && [target, notice, trackingMessage].filter(Boolean).join(" · ")}</p>
+        <p role="status">{isConnected && [targetLabel, notice, trackingMessage].filter(Boolean).join(" · ")}</p>
         {isConnected && target && <TrackingPanel key={target} target={target}/>}
         <QueryGrid onTrack={trackQuery}
           metrics={filteredMetrics}

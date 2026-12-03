@@ -14,6 +14,19 @@ from storage import get_setting, set_setting
 
 logger = logging.getLogger(__name__)
 
+async def read_target_id(conn):
+    """Identify the PostgreSQL cluster and database using catalog values."""
+    try:
+        return await conn.fetchval("""
+            SELECT 'pg:' || control.system_identifier || ':' || db.oid
+            FROM pg_catalog.pg_control_system() AS control
+            CROSS JOIN pg_catalog.pg_database AS db
+            WHERE db.datname = current_database()
+        """)
+    except (asyncpg.InsufficientPrivilegeError, asyncpg.UndefinedFunctionError):
+        return None
+
+
 class ConnectionManager:
     """Manages the single active database connection."""
     
@@ -37,6 +50,17 @@ class ConnectionManager:
         Returns:
             Tuple of (success: bool, error_message: Optional[str])
         """
+        pool = None
+        target_id = None
+
+        async def verify_pool_member(conn):
+            nonlocal target_id
+            observed_id = await read_target_id(conn)
+            if target_id is None:
+                target_id = observed_id
+            elif observed_id != target_id:
+                raise asyncpg.PostgresConnectionError("PostgreSQL target changed. Reconnect to continue.")
+
         try:
             # Parse connection string (basic validation)
             # asyncpg handles parsing well, but we might want to extract components for UI
@@ -52,6 +76,7 @@ class ConnectionManager:
             # Create new pool
             pool = await asyncpg.create_pool(
                 connection_string,
+                init=verify_pool_member,
                 min_size=2,
                 max_size=10,
                 command_timeout=60,
@@ -119,19 +144,20 @@ class ConnectionManager:
             parsed_config['host'] = original_host
             parsed_config['port'] = original_port
             
+            await set_setting("active_connection", connection_string)
             self._pool = pool
             self._config = {
+                "target_id": target_id,
                 'connection_string': connection_string,
                 **parsed_config
             }
-            
-            # Save to storage
-            await set_setting('active_connection', connection_string)
             
             logger.info("Successfully connected to database")
             return True, None
             
         except Exception as e:
+            if pool is not None:
+                pool.terminate()
             error_msg = "Connection failed. Check the host, port, credentials and TLS settings."
             logger.error("Failed to connect to database (%s)", type(e).__name__)
             return False, error_msg
@@ -148,6 +174,9 @@ class ConnectionManager:
             if connection_string:
                 await self._connect(connection_string)
             return self._pool
+
+    def current_pool(self) -> Optional[Pool]:
+        return self._pool
 
     async def get_connection(self) -> Optional[Connection]:
         """Get a connection from the pool."""

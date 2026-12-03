@@ -33,17 +33,23 @@ async def init_db():
         # Set busy timeout to 5 seconds (prevents immediate SQLITE_BUSY errors)
         await db.execute("PRAGMA busy_timeout=5000")
         
+        # Optimize for local development (faster writes, acceptable risk for local-only tool)
+        await db.execute("PRAGMA synchronous=NORMAL")
+        await db.execute("BEGIN IMMEDIATE")
+
         await db.execute("""CREATE TABLE IF NOT EXISTS tracked_queries (
             id INTEGER PRIMARY KEY, target TEXT NOT NULL, queryid TEXT NOT NULL,
             userid INTEGER NOT NULL, toplevel INTEGER NOT NULL,
             UNIQUE(target,queryid,userid,toplevel))""")
         await db.execute("""CREATE TABLE IF NOT EXISTS query_samples (
             track_id INTEGER NOT NULL, at REAL NOT NULL, member TEXT, epoch TEXT,
-            calls INTEGER, execution_ms REAL, reason TEXT, PRIMARY KEY(track_id,at))""")
+            calls INTEGER, execution_ms REAL, reason TEXT, cadence_seconds INTEGER,
+            PRIMARY KEY(track_id,at))""")
+        columns = await (await db.execute("PRAGMA table_info(query_samples)")).fetchall()
+        if not any(column[1] == "cadence_seconds" for column in columns):
+            await db.execute("ALTER TABLE query_samples ADD COLUMN cadence_seconds INTEGER")
         await db.execute("""CREATE TABLE IF NOT EXISTS tracked_changes (
             track_id INTEGER PRIMARY KEY, payload TEXT NOT NULL)""")
-        # Optimize for local development (faster writes, acceptable risk for local-only tool)
-        await db.execute("PRAGMA synchronous=NORMAL")
         
         await db.execute("""
             CREATE TABLE IF NOT EXISTS settings (

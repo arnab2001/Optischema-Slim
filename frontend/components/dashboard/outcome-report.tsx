@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { CartesianGrid, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { CartesianGrid, Legend, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 type Interval = {start: number; end: number; mean_ms: number|null; calls_per_second: number|null; reason: string|null};
 type Summary = {calls: number; mean_ms: number|null; samples: number; covered_seconds: number; intervals: Interval[]};
 type Report = {
   status: string; reason: string|null; difference_ms: number|null; difference_pct: number|null;
   baseline: Summary; comparison: Summary; source: string; units: string;
+  target_label: string;
   track: {target: string; queryid: string; id: number};
   change: {reference: string; before_start: number; before_end: number; after_start: number; after_end: number; deployed: number};
 };
@@ -43,25 +44,29 @@ export function OutcomeReport({id, revision}: {id: number; revision: number}) {
     {time:c.deployed, mean_ms:null, calls_per_second:null},
     ...report.comparison.intervals.map(i => ({...i, time:i.end})),
   ];
-  return <section className="space-y-3 border-t pt-3">
-    <div className="flex gap-4 items-center"><h3 className="font-semibold">Observed query performance</h3>
+  return <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+    <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="text-base font-semibold">Observed query performance</h3>
       <button className="underline" onClick={() => setRefresh(n => n + 1)}>Refresh report</button></div>
     <p role="status">{message}</p>
     {report && c && points && intervals && <>
-      <p><strong>{report.status}</strong> · {c.reference} · {report.track.target}</p>
+      <div>
+        <p className="text-lg font-semibold">{report.status}</p>
+        <p className="mt-1 break-words text-slate-600 dark:text-slate-300">{c.reference} · {report.target_label || report.track.target}</p>
+      </div>
       <p>{report.reason || ("Change in mean execution time: " + show(report.difference_ms) + " ms/call (" +
         (report.difference_pct == null ? "percentage unavailable" : show(report.difference_pct) + "%") + ").")}</p>
       <p>Deployed {when(c.deployed)}. Times shown in {Intl.DateTimeFormat().resolvedOptions().timeZone}.</p>
-      <table className="text-left w-full"><caption className="sr-only">Observed window coverage and latency</caption>
-        <thead><tr>{["Window","From","To","Calls","Samples","Covered seconds","Mean ms/call"].map(h => <th key={h}>{h}</th>)}</tr></thead>
+      <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700"><table className="w-full text-left [&_td]:px-3 [&_td]:py-2 [&_th]:px-3 [&_th]:py-2"><caption className="sr-only">Observed window coverage and latency</caption>
+        <thead className="bg-slate-50 dark:bg-slate-800"><tr>{["Window","From","To","Calls","Samples","Covered seconds","Mean ms/call"].map(h => <th key={h}>{h}</th>)}</tr></thead>
         <tbody>{(["baseline","comparison"] as const).map((w,i) => <tr key={w}><th>{w}</th>
           <td>{when(i ? c.after_start : c.before_start)}</td><td>{when(i ? c.after_end : c.before_end)}</td>
           <td>{show(report[w].calls)}</td><td>{report[w].samples}</td><td>{show(report[w].covered_seconds)}</td><td>{show(report[w].mean_ms)}</td></tr>)}</tbody>
-      </table>
+      </table></div>
       <div className="h-56" aria-label="Latency and call rate over time">
         <ResponsiveContainer width="100%" height="100%"><LineChart data={points}>
           <CartesianGrid strokeDasharray="3 3"/><XAxis type="number" dataKey="time" domain={[c.before_start,c.after_end]} tickFormatter={t => new Date(t*1000).toLocaleTimeString()}/>
-          <YAxis yAxisId="latency" unit=" ms"/><YAxis yAxisId="rate" orientation="right" unit="/s"/>
+          <YAxis yAxisId="latency" unit=" ms" width={76}/><YAxis yAxisId="rate" orientation="right" unit="/s"/>
+          <Legend />
           <Tooltip labelFormatter={t => when(Number(t))}/>
           <ReferenceArea yAxisId="latency" x1={c.before_start} x2={c.before_end} fill="#60a5fa" fillOpacity={0.12}/>
           <ReferenceArea yAxisId="latency" x1={c.after_start} x2={c.after_end} fill="#a78bfa" fillOpacity={0.12}/>
@@ -74,7 +79,7 @@ export function OutcomeReport({id, revision}: {id: number; revision: number}) {
         <table className="text-left w-full"><thead><tr>{["Start","End","Mean ms/call","Calls/s","Evidence"].map(h => <th key={h}>{h}</th>)}</tr></thead>
           <tbody>{intervals.map(i => <tr key={i.start}><td>{when(i.start)}</td><td>{when(i.end)}</td><td>{show(i.mean_ms)}</td><td>{show(i.calls_per_second)}</td><td>{i.reason || "Observed"}</td></tr>)}</tbody>
         </table></div></details>
-      <button className="underline" onClick={download}>Export report as JSON</button>
+      <button className="rounded-md bg-blue-700 px-3 py-2 font-medium text-white hover:bg-blue-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600" onClick={download}>Export report as JSON</button>
     </>}
   </section>;
 }

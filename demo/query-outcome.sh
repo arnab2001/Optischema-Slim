@@ -10,7 +10,7 @@ cleanup() {
   rm -rf "$lab"
 }
 trap cleanup EXIT
-for tool in initdb pg_ctl createdb psql uv npm openssl; do command -v "$tool" >/dev/null || { echo "Install $tool and retry."; exit 1; }; done
+for tool in initdb pg_ctl createdb psql uv npm openssl curl; do command -v "$tool" >/dev/null || { echo "Install $tool and retry."; exit 1; }; done
 port=${DEMO_DB_PORT:-55439}
 app_port=${DEMO_APP_PORT:-18452}
 export DEMO_APP_URL="http://127.0.0.1:$app_port"
@@ -22,7 +22,13 @@ pg_ctl -D "$lab/pg" -l "$lab/postgres.log" -o "-p $port -k /tmp -c listen_addres
 pg_started=yes
 export PGHOST=127.0.0.1 PGPORT="$port" PGUSER=demo
 createdb optischema_outcome_demo
-psql -d optischema_outcome_demo -v ON_ERROR_STOP=1 -c 'CREATE EXTENSION pg_stat_statements'
+if [[ -n "${DEMO_PGSS_VERSION:-}" ]]; then
+  psql -d optischema_outcome_demo -v ON_ERROR_STOP=1 -v extension_version="$DEMO_PGSS_VERSION" <<'SQL'
+CREATE EXTENSION pg_stat_statements VERSION :'extension_version';
+SQL
+else
+  psql -d optischema_outcome_demo -v ON_ERROR_STOP=1 -c 'CREATE EXTENSION pg_stat_statements'
+fi
 uv venv --quiet --python 3.11 "$lab/venv"
 uv pip install --quiet --python "$lab/venv/bin/python" -r "$root/backend/requirements.txt"
 if [[ ! -x "$root/frontend/node_modules/.bin/vite" ]]; then npm --prefix "$root/frontend" ci --legacy-peer-deps; fi

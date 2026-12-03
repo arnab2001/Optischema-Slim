@@ -4,6 +4,16 @@ import storage
 from connection_manager import connection_manager
 
 
+IDENTITY_NOTICE = "Tracking needs database identity access. Ask your DBA about EXECUTE on pg_catalog.pg_control_system()."
+
+
+def target_id(pool):
+    if pool is connection_manager.current_pool():
+        config = connection_manager.get_connection_config() or {}
+        return config.get("target_id")
+    return None
+
+
 def target_name():
     config = connection_manager.get_connection_config()
     if config:

@@ -16,7 +16,7 @@ async def test_duplicate_sample(tmp_path, monkeypatch):
     import aiosqlite
     monkeypatch.setattr(storage, "DB_PATH", str(tmp_path / "history.sqlite"))
     await storage.init_db()
-    sample = (1, 100, "member", "epoch", 0, 0, None)
+    sample = (1, 100, "member", "epoch", 0, 0, None, 30)
     await store_samples([sample, sample])
     async with aiosqlite.connect(storage.DB_PATH) as db:
         assert await (await db.execute("SELECT count(*) FROM query_samples")).fetchone() == (1,)
@@ -30,10 +30,10 @@ def test_invalid_change_window():
 @pytest.mark.parametrize("before,after,status,pct", [(120,45,"Improvement",-62.5), (45,120,"Regression",166.67), (45,45,"No observed change",0), (0,45,"Regression",None)])
 def test_observed_change(before, after, status, pct):
     from services.outcomes import compare
-    def rows(t, ms):
-        return [dict(at=t+i, calls=c, execution_ms=c*ms, epoch="epoch", member="member", reason=None)
+    def rows(t, ms, start_calls=0, start_ms=0):
+        return [dict(at=t+i, calls=start_calls+c, execution_ms=start_ms+c*ms, epoch="epoch", member="member", reason=None, cadence_seconds=1)
                 for i,c in [(0,0),(1,1),(2,10)]]
-    result = compare(rows(0,before), rows(4,after), (0,2), (4,6), 1)
+    result = compare(rows(0,before), rows(4,after, 10, 10*before), (0,2), (4,6))
     assert result["status"] == status
     assert result["difference_ms"] == after-before
     assert (round(result["difference_pct"], 2) if result["difference_pct"] is not None else None) == pct
@@ -41,12 +41,69 @@ def test_observed_change(before, after, status, pct):
 @pytest.mark.parametrize("case,reason", [("missing","missing"), ("restart","epoch"), ("reset","reset"), ("idle","Zero calls"), ("gap","gap"), ("short","two samples")])
 def test_inconclusive_evidence(case, reason):
     from services.outcomes import summarize
-    left = dict(at=1, calls=10, execution_ms=10, epoch="a", member="m", reason=None)
+    left = dict(at=1, calls=10, execution_ms=10, epoch="a", member="m", reason=None, cadence_seconds=1)
     right = dict(left, at=2, calls=20, execution_ms=20)
     changes = dict(missing={"reason":"Statement missing"}, restart={"epoch":"b"}, reset={"calls":1},
                    idle={"calls":10, "execution_ms":10}, gap={"at":10}, short={})
     right.update(changes[case])
     rows = [left] if case == "short" else [left,right]
-    result = summarize(rows, (1,right["at"]), 1)
+    result = summarize(rows, (1,right["at"]))
     assert reason in result["reason"]
     assert result["mean_ms"] is None
+
+
+@pytest.mark.parametrize("reset_calls,reset_ms", [(1, 4201), (101, 4.2), (1, 4.2)])
+def test_compare_rejects_counter_drop_between_windows(reset_calls, reset_ms):
+    from services.outcomes import compare
+
+    def sample(at, calls, ms):
+        return dict(at=at, calls=calls, execution_ms=ms, member="pg", epoch="same",
+                    cadence_seconds=30, reason=None)
+
+    before = [sample(0, 0, 0), sample(30, 100, 4200)]
+    after = [sample(60, reset_calls, reset_ms), sample(90, reset_calls + 1, reset_ms + 4.2)]
+    result = compare(before, after, (0, 30), (60, 90))
+    assert result["status"] == "Inconclusive"
+    assert result["reason"] == "Between baseline and comparison: Statement counters reset."
+    assert result["difference_pct"] is None
+
+
+def test_sample_coverage_uses_stored_cadence():
+    from services.outcomes import summarize
+
+    start = dict(at=0, calls=0, execution_ms=0, member="pg", epoch="same",
+                 cadence_seconds=30, reason=None)
+    end = dict(start, at=30, calls=10, execution_ms=100)
+    assert summarize([start, end], (0, 30))["mean_ms"] == 10
+    end["cadence_seconds"] = None
+    assert "cadence was not recorded" in summarize([start, end], (0, 30))["reason"]
+
+
+@pytest.mark.asyncio
+async def test_migrate_existing_sample_history(tmp_path, monkeypatch):
+    import sqlite3
+
+    path = str(tmp_path / "legacy.sqlite")
+    monkeypatch.setattr(storage, "DB_PATH", path)
+    with sqlite3.connect(path) as db:
+        db.execute("CREATE TABLE query_samples (track_id, at, member, epoch, calls, execution_ms, reason)")
+        db.execute("INSERT INTO query_samples VALUES (1, 30, 'pg', 'epoch', 10, 10, NULL)")
+    await storage.init_db()
+    await storage.init_db()
+    with sqlite3.connect(path) as db:
+        assert db.execute("SELECT calls,cadence_seconds FROM query_samples").fetchone() == (10, None)
+
+
+def test_compare_checks_samples_in_the_warmup_gap():
+    from services.outcomes import compare
+
+    def sample(at, calls, ms):
+        return dict(at=at, calls=calls, execution_ms=ms, member="pg", epoch="same",
+                    cadence_seconds=30, reason=None)
+
+    before = [sample(0, 0, 0), sample(30, 100, 4200)]
+    warmup = [sample(60, 1, 4.2)]
+    after = [sample(90, 500, 5000), sample(120, 600, 5420)]
+    report = compare(before, after, (0, 30), (90, 120), bridge=warmup)
+    assert report["status"] == "Inconclusive"
+    assert "Statement counters reset" in report["reason"]

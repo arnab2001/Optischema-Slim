@@ -1,6 +1,7 @@
 """Exercise the running app against a disposable, privately created demo database."""
 import asyncio
 import os
+import sqlite3
 import time
 
 import asyncpg
@@ -12,7 +13,7 @@ async def main():
     if await conn.fetchval("SELECT current_database()") != "optischema_outcome_demo":
         raise RuntimeError("This fixture requires the isolated outcome demo database.")
     async with httpx.AsyncClient(base_url=os.environ["DEMO_APP_URL"], timeout=10) as api:
-        for scenario, expected in [("add_index", "Improvement"), ("drop_index", "Regression"), ("reset", "Inconclusive")]:
+        for scenario, expected in [("add_index", "Improvement"), ("drop_index", "Regression"), ("reset", "Inconclusive"), ("selective_reset", "Inconclusive")]:
             table = "demo_" + scenario
             await conn.execute(f"CREATE TABLE {table} AS SELECT i AS id FROM generate_series(1,150000) i")
             await conn.execute(f"ANALYZE {table}")
@@ -27,30 +28,47 @@ async def main():
             track = (await api.post("/api/tracking", json={**key, "target":metrics["target"]})).raise_for_status().json()
             path = "/api/tracking/" + str(track["id"])
 
-            async def workload():
-                start = time.time()
-                while time.time() - start < 8:
+            async def workload(after):
+                # Match the fixture windows to completed polls. A busy machine
+                # can delay those polls, so a fixed workload duration is brittle.
+                deadline = time.monotonic() + 35
+                while time.monotonic() < deadline:
                     await conn.fetchval(sql, 130001)
+                    with sqlite3.connect(os.environ["DATABASE_PATH"]) as history:
+                        samples = history.execute("""
+                            SELECT at FROM query_samples WHERE track_id=? AND at>=?
+                            ORDER BY at LIMIT 3
+                        """, (track["id"], after)).fetchall()
+                    if len(samples) == 3:
+                        return samples[0][0] - 0.005, samples[-1][0] + 0.005
                     await asyncio.sleep(0.025)
-                return start, time.time()
+                raise RuntimeError(f"Timed out collecting samples for {scenario}.")
 
-            before_start, before_end = await workload()
+            before_start, before_end = await workload(time.time())
             if scenario == "add_index":
                 await conn.execute(index)
             elif scenario == "drop_index":
                 await conn.execute(f"DROP INDEX {table}_idx")
-            else:
+            elif scenario == "reset":
                 await conn.fetchval("SELECT pg_stat_statements_reset()")
-            deployed = time.time()
+            else:
+                await conn.fetchval("""
+                    SELECT pg_stat_statements_reset(
+                        $1::oid, (SELECT oid FROM pg_database WHERE datname=current_database()), $2::bigint
+                    )
+                """, key["userid"], int(key["queryid"]))
+                await conn.fetchval(sql, 130001)
+            deployed = max(time.time(), before_end)
             if scenario == "reset":
-                # Include a sampled absence in the comparison before resuming traffic.
                 await asyncio.sleep(4.5)
-            after_start, after_end = await workload()
+            after_start, after_end = await workload(deployed)
             change = dict(reference=scenario, deployed=deployed, before_start=before_start,
-                          before_end=before_end, after_start=deployed if scenario=="reset" else after_start, after_end=after_end)
+                          before_end=before_end, after_start=max(deployed, after_start), after_end=after_end)
             (await api.put(path + "/change", json=change)).raise_for_status()
             report = (await api.get(path + "/report")).raise_for_status().json()
             print(f"{scenario}: {report['status']} | {report['difference_pct']}% | {report['reason'] or 'ms/call'}", flush=True)
+            if scenario == "selective_reset" and os.environ.get("DEMO_PGSS_VERSION") == "1.10":
+                assert "Statement counters reset" in report["reason"], report["reason"]
             if report["status"] != expected:
                 raise RuntimeError(f"Expected {expected}. Inspect this fixture on an idle machine.")
         stat = await conn.fetchrow("""SELECT calls,total_exec_time/calls AS mean_ms FROM pg_stat_statements

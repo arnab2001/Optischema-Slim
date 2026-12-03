@@ -36,7 +36,6 @@ class MetricService:
             max_col = "max_time"
             order_by_expr = "total_time"
         
-        io_prefix = "shared_" if pg_version and pg_version >= 170000 else ""
         select_clause = f"""
             CAST(queryid AS TEXT) AS queryid,
             userid::bigint AS userid,
@@ -55,8 +54,8 @@ class MetricService:
             shared_blks_dirtied::BIGINT,
             temp_blks_read::BIGINT,
             temp_blks_written::BIGINT,
-            {io_prefix}blk_read_time::FLOAT8 AS blk_read_time,
-            {io_prefix}blk_write_time::FLOAT8 AS blk_write_time
+            COALESCE(to_jsonb(pg_stat_statements)->>'shared_blk_read_time', to_jsonb(pg_stat_statements)->>'blk_read_time')::FLOAT8 AS blk_read_time,
+            COALESCE(to_jsonb(pg_stat_statements)->>'shared_blk_write_time', to_jsonb(pg_stat_statements)->>'blk_write_time')::FLOAT8 AS blk_write_time
         """
         
         # Build WHERE clause with conditional filtering
@@ -95,6 +94,8 @@ class MetricService:
             logger.warning("No active database connection")
             return {"metrics": [], "total_count": 0}
         
+        from services.tracking import IDENTITY_NOTICE, target_id, target_name
+        target = {"target": target_id(pool), "target_label": target_name()}
         # Clamp sample_size to sane limits
         sample_size = max(10, min(sample_size, 500))
         
@@ -109,10 +110,8 @@ class MetricService:
                 """)
                 
                 if not enabled:
-                    return {"metrics": [], "total_count": 0, "notice": "Ask your DBA to enable pg_stat_statements in this database."}
+                    return {**target, "metrics": [], "total_count": 0, "notice": "Ask your DBA to enable pg_stat_statements in this database."}
                 
-                from services.tracking import target_name
-                target = target_name()
                 full_visibility = await conn.fetchval("SELECT pg_has_role(current_user, 'pg_read_all_stats', 'USAGE')")
                 # Build version-aware SQL
                 select_clause, where_clause, order_by_expr = self._build_query_metrics_sql(include_system_queries)
@@ -135,13 +134,16 @@ class MetricService:
                 return {
                     "metrics": [dict(row) for row in rows],
                     "total_count": total_count,
-                    "target": target,
-                    "notice": None if full_visibility else "Showing visible statements. Ask your DBA for pg_read_all_stats to observe other roles."
+                    **target,
+                    "notice": " ".join(filter(None, (
+                        None if target["target"] else IDENTITY_NOTICE,
+                        None if full_visibility else "Showing visible statements. Ask your DBA for pg_read_all_stats to observe other roles.",
+                    ))) or None,
                 }
                 
         except Exception as e:
             logger.warning("Statistics unavailable (%s)", type(e).__name__)
-            return {"metrics": [], "total_count": 0, "notice": "Check pg_stat_statements preload, version and read permissions with your DBA."}
+            return {**target, "metrics": [], "total_count": 0, "notice": "Check pg_stat_statements preload, version and read permissions with your DBA."}
 
     async def fetch_vitals(self) -> Dict[str, Any]:
         """
