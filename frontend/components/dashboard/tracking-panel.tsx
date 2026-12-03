@@ -124,7 +124,7 @@ function Investigation({id}: {id: number}) {
             onChange={e => setReference(e.target.value)} placeholder="Migration, commit or PR"
             className="mt-1 block w-full rounded-md border bg-transparent p-2"/>
         </label>
-        <button disabled={!ready || saving || (!saved && !baselineReady)} className="rounded-md bg-blue-700 px-3 py-2 text-white disabled:opacity-50">
+        <button disabled={!ready || saving || (!saved && !baselineReady)} className="wb-primary disabled:opacity-50">
           {saved ? "Update reference" : "Mark deployment"}
         </button>
       </form>
@@ -151,7 +151,7 @@ function Investigation({id}: {id: number}) {
             <input className="block min-w-0 max-w-full rounded border bg-transparent p-1" type="datetime-local"
               step="0.001" required disabled={!ready} value={times[key]}
               onChange={e => setTimes({...times, [key]: e.target.value})}/></label>)}</div>
-          <button disabled={!ready || saving} className="rounded-md bg-blue-700 px-3 py-2 text-white disabled:opacity-50">Save windows</button>
+          <button disabled={!ready || saving} className="wb-primary disabled:opacity-50">Save windows</button>
         </form>
       </details>
     </div>
@@ -162,7 +162,7 @@ function Investigation({id}: {id: number}) {
     {hasReport && <OutcomeReport id={id} revision={revision}/>}
     <p role="status" className={message ? "" : "sr-only"}>{message}</p>
     <Collection id={id} onReadiness={setBaselineReady}/>
-    {hasReport ? <details className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+    {hasReport ? <details className="wb-disclosure">
       <summary className="cursor-pointer font-medium">Edit deployment</summary>
       <div className="mt-3">{editor}</div>
     </details> : editor}
@@ -215,7 +215,7 @@ function Collection({id, onReadiness}: {id: number; onReadiness: (ready: boolean
     } catch { setError("Could not change collection. Check the connection and retry."); }
     finally { setChanging(false); }
   }
-  return <section className="space-y-1 rounded-lg bg-slate-100 p-3 dark:bg-slate-800">
+  return <section className="wb-surface wb-muted space-y-1 p-3">
     <h2 className="font-medium">Current collection</h2>
     <div className="flex flex-wrap items-center justify-between gap-2">
       <p role="status">{status?.state ?? "Checking collection…"}</p>
@@ -269,24 +269,29 @@ export function TrackingPanel({target, targetLabel, previews, requestedId}: {
   useEffect(() => { if (selected) localStorage.setItem(storageKey, String(selected)); }, [selected, storageKey]);
   const selectedTrack = tracks.find(track => track.id === selected);
   const preview = selectedTrack ? previews.get(trackingKey(selectedTrack)) : undefined;
-  return <section id="tracked-queries" tabIndex={-1} className="min-w-0 space-y-4 rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
-    <header>
-      <h1 className="font-semibold text-lg">Tracked queries</h1>
-      <p className="break-all text-slate-600 dark:text-slate-300">{targetLabel}</p>
+  return <section id="tracked-queries" tabIndex={-1} className="min-w-0 space-y-4 text-sm">
+    <header className="min-w-0">
+      <h1 className="wb-title">Tracked queries</h1>
+      <p className="wb-muted wb-mono mt-2 break-all text-xs">{targetLabel}</p>
     </header>
     {error && <p role="alert">{error}</p>}
     {loading && !tracks.length && <p role="status">Loading tracked queries…</p>}
-    {tracks.length ? <><label className="block">Investigation
-      <select value={selected} onChange={e => setSelected(Number(e.target.value))}
-        className="mt-1 block w-full max-w-lg rounded-md border bg-transparent p-2">{tracks.map(t => <option key={t.id} value={t.id}>
-          {previews.get(trackingKey(t)) || "Query"} · {t.queryid.slice(-8)} · {t.userid}{t.toplevel ? "" : " · nested"}
-        </option>)}</select></label>
-      {selectedTrack && <p className="break-words rounded-md bg-slate-50 px-3 py-2 text-xs dark:bg-slate-800">
-        {preview ? <code>{preview}</code> : <>Query ID <code>{selectedTrack.queryid}</code> · Role <code>{selectedTrack.userid}</code></>}
-      </p>}
-      {selectedTrack && <Investigation key={selected} id={selected}/>}</> :
-      !loading && !error && <p>Choose Track query in Monitor to begin collecting a baseline.</p>}
+    {tracks.length ? <>
+      <div className="wb-surface flex flex-wrap items-end gap-3 p-3 sm:p-4">
+        <label className="min-w-0 grow basis-56 text-sm font-medium">Investigation
+          <select value={selected} onChange={e => setSelected(Number(e.target.value))}
+            className="wb-control mt-1 block w-full">{tracks.map(t => <option key={t.id} value={t.id}>
+              {previews.get(trackingKey(t)) || "Query"} · {t.queryid.slice(-8)} · {t.userid}{t.toplevel ? "" : " · nested"}
+            </option>)}</select>
+        </label>
+        {selectedTrack && <p className="wb-muted wb-raised min-w-0 grow basis-56 break-words rounded-md px-2.5 py-2 text-xs">
+          {preview ? <code className="wb-mono">{preview}</code> : <>Query ID <code>{selectedTrack.queryid}</code> · Role <code>{selectedTrack.userid}</code></>}
+        </p>}
+      </div>
+      {selectedTrack && <Investigation key={selected} id={selected}/>}
+    </> : !loading && !error && <p className="wb-surface wb-muted p-4">Choose Track query in Monitor to begin collecting a baseline.</p>}
   </section>;
+
 }
 
 export function trackingKey(query: {queryid: string; userid?: number; toplevel?: boolean | null}) {

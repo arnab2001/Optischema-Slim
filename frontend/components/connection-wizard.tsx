@@ -3,7 +3,7 @@
 import type * as React from "react";
 import { useState, useEffect } from "react";
 import { useConnectionStore } from "@/store/connectionStore";
-import { Database, Shield, ShieldAlert, Loader2, AlertCircle, Star, Check } from "lucide-react";
+import { Shield, ShieldAlert, Loader2, AlertCircle, Star, Check } from "lucide-react";
 
 interface ConnectionWizardProps {
   onConnect: () => void;
@@ -178,24 +178,20 @@ export function ConnectionWizard({ onConnect }: ConnectionWizardProps) {
   };
 
   return (
-    <div className="w-full max-w-md mx-auto bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden">
-      <div className="bg-slate-50 p-6 border-b border-slate-200 text-center">
-        <div className="w-12 h-12 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center mx-auto mb-3">
-          <Database className="w-6 h-6" />
-        </div>
-        <h2 className="text-xl font-bold text-slate-800">Connect to PostgreSQL</h2>
-        <p className="text-sm text-slate-500 mt-1">Use a database reachable from the OptiSchema server.</p>
+    <div className="wb-surface w-full overflow-hidden">
+      <div className="wb-rule border-b px-4 py-4 sm:px-5">
+        <h2 className="text-xl font-semibold tracking-tight">Connect to PostgreSQL</h2>
+        <p className="wb-muted mt-1 text-sm">Use a database reachable from the OptiSchema server.</p>
       </div>
 
-      <div className="p-6">
+      <div className="p-4 sm:px-5">
         {/* Tabs */}
-        <div className="flex p-1 bg-slate-100 rounded-lg mb-6">
+        <div className="wb-raised mb-4 flex gap-1 rounded-lg p-1">
           <button
             type="button"
             aria-pressed={mode === "manual"}
             onClick={() => setMode("manual")}
-            className={`flex-1 py-2 text-sm font-medium rounded-md transition-all ${mode === "manual" ? "bg-white text-blue-600 shadow-sm" : "text-slate-500 hover:text-slate-700"
-              }`}
+            className="wb-control flex-1 justify-center"
           >
             Manual Entry
           </button>
@@ -203,37 +199,36 @@ export function ConnectionWizard({ onConnect }: ConnectionWizardProps) {
             type="button"
             aria-pressed={mode === "string"}
             onClick={() => setMode("string")}
-            className={`flex-1 py-2 text-sm font-medium rounded-md transition-all ${mode === "string" ? "bg-white text-blue-600 shadow-sm" : "text-slate-500 hover:text-slate-700"
-              }`}
+            className="wb-control flex-1 justify-center"
           >
             Connection String
           </button>
         </div>
 
-        <form onSubmit={handleConnect} className="space-y-4">
+        <form onSubmit={handleConnect} className="space-y-3">
           {mode === "manual" ? (
             <>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label htmlFor="connect-host" className="block text-xs font-semibold text-slate-500 mb-1">Host</label>
+                  <label htmlFor="connect-host" className="block text-xs font-semibold text-[var(--wb-muted)] mb-1">Host</label>
                   <input
                     type="text"
                     id="connect-host"
                     value={host}
                     onChange={(e) => setHost(e.target.value)}
-                    className="w-full p-2 border border-slate-300 rounded text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                    className="wb-control w-full"
                     placeholder="localhost"
                     required
                   />
                 </div>
                 <div>
-                  <label htmlFor="connect-port" className="block text-xs font-semibold text-slate-500 mb-1">Port</label>
+                  <label htmlFor="connect-port" className="block text-xs font-semibold text-[var(--wb-muted)] mb-1">Port</label>
                   <input
                     type="text"
                     id="connect-port"
                     value={port}
                     onChange={(e) => setPort(e.target.value)}
-                    className="w-full p-2 border border-slate-300 rounded text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                    className="wb-control w-full"
                     placeholder="5432"
                     required
                   />
@@ -241,13 +236,13 @@ export function ConnectionWizard({ onConnect }: ConnectionWizardProps) {
               </div>
 
               <div>
-                <label htmlFor="connect-database" className="block text-xs font-semibold text-slate-500 mb-1">Database Name</label>
+                <label htmlFor="connect-database" className="block text-xs font-semibold text-[var(--wb-muted)] mb-1">Database Name</label>
                 <input
                   type="text"
                   id="connect-database"
                   value={database}
                   onChange={(e) => setDatabase(e.target.value)}
-                  className="w-full p-2 border border-slate-300 rounded text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                  className="wb-control w-full"
                   placeholder="postgres"
                   required
                 />
@@ -255,35 +250,35 @@ export function ConnectionWizard({ onConnect }: ConnectionWizardProps) {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label htmlFor="connect-user" className="block text-xs font-semibold text-slate-500 mb-1">User</label>
+                  <label htmlFor="connect-user" className="block text-xs font-semibold text-[var(--wb-muted)] mb-1">User</label>
                   <input
                     type="text"
                     id="connect-user"
                     value={user}
                     onChange={(e) => setUser(e.target.value)}
-                    className="w-full p-2 border border-slate-300 rounded text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                    className="wb-control w-full"
                     placeholder="postgres"
                     required
                   />
                 </div>
                 <div>
-                  <label htmlFor="connect-password" className="block text-xs font-semibold text-slate-500 mb-1">Password</label>
+                  <label htmlFor="connect-password" className="block text-xs font-semibold text-[var(--wb-muted)] mb-1">Password</label>
                   <input
                     type="password"
                     id="connect-password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full p-2 border border-slate-300 rounded text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                    className="wb-control w-full"
                     placeholder="••••••••"
                   />
                 </div>
               </div>
 
-              <div className="flex items-center justify-between p-3 bg-slate-50 rounded border border-slate-200">
+              <div className="flex items-center justify-between p-3 wb-raised wb-rule rounded border">
                 <div className="flex items-center gap-2">
                   {ssl || isRdsHost ? <Shield className="w-4 h-4 text-green-600" /> : <ShieldAlert className="w-4 h-4 text-slate-400" />}
                   <div className="flex flex-col">
-                    <span className="text-sm font-medium text-slate-700">Enable SSL</span>
+                    <span className="text-sm font-medium text-[var(--wb-text)]">Enable SSL</span>
                     {isRdsHost && !ssl && (
                       <span className="text-xs text-blue-600">Required for RDS</span>
                     )}
@@ -304,12 +299,12 @@ export function ConnectionWizard({ onConnect }: ConnectionWizardProps) {
             </>
           ) : (
             <div>
-              <label htmlFor="connect-connString" className="block text-xs font-semibold text-slate-500 mb-1">Connection String</label>
+              <label htmlFor="connect-connString" className="block text-xs font-semibold text-[var(--wb-muted)] mb-1">Connection String</label>
               <textarea
                 id="connect-connString"
                 value={connString}
                 onChange={(e) => setConnString(e.target.value)}
-                className="w-full p-3 border border-slate-300 rounded text-sm font-mono focus:ring-2 focus:ring-blue-500 outline-none h-32 resize-none"
+                className="wb-control wb-mono w-full resize-y p-3"
                 placeholder="postgresql://user:password@localhost:5432/dbname"
                 required
               />
@@ -317,11 +312,11 @@ export function ConnectionWizard({ onConnect }: ConnectionWizardProps) {
           )}
 
           {/* Save Connection Option */}
-          {mode === "manual" ? <div className="p-4 bg-slate-50 rounded-lg border border-slate-200">
+          {mode === "manual" ? <div className="p-4 wb-raised wb-rule rounded-lg border">
             <div className="flex items-center justify-between mb-2">
               <div className="flex items-center gap-2">
                 <Star className={`w-4 h-4 ${saveConnection ? 'text-slate-600 fill-slate-600' : 'text-slate-400'}`} />
-                <span className="text-sm font-medium text-slate-700">Save this connection</span>
+                <span className="text-sm font-medium text-[var(--wb-text)]">Save this connection</span>
               </div>
               <label className="relative inline-flex items-center cursor-pointer">
                 <input
@@ -334,22 +329,22 @@ export function ConnectionWizard({ onConnect }: ConnectionWizardProps) {
                 <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-slate-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-slate-600"></div>
               </label>
             </div>
-            <p className="text-xs text-slate-500">Credentials stay in memory for this run unless you save this connection.</p>
+            <p className="text-xs text-[var(--wb-muted)]">Credentials stay in memory for this run unless you save this connection.</p>
             {saveConnection && (
               <div className="mt-3">
-                <label htmlFor="connect-connectionName" className="block text-xs font-semibold text-slate-500 mb-1">Connection Name</label>
+                <label htmlFor="connect-connectionName" className="block text-xs font-semibold text-[var(--wb-muted)] mb-1">Connection Name</label>
                 <input
                   type="text"
                   id="connect-connectionName"
                   value={connectionName}
                   onChange={(e) => setConnectionName(e.target.value)}
-                  className="w-full p-2 border border-slate-300 rounded text-sm focus:ring-2 focus:ring-slate-500 outline-none"
+                  className="wb-control w-full"
                   placeholder="e.g., Production DB, Staging, Local"
                 />
-                <p className="text-xs text-slate-500 mt-1">Give this connection a name to easily switch between databases later</p>
+                <p className="text-xs text-[var(--wb-muted)] mt-1">Give this connection a name to easily switch between databases later</p>
               </div>
             )}
-          </div> : <p className="text-xs text-slate-500">
+          </div> : <p className="text-xs text-[var(--wb-muted)]">
             Pasted URLs stay in memory for this run, with their TLS and connection options intact.
           </p>}
 
@@ -374,12 +369,12 @@ export function ConnectionWizard({ onConnect }: ConnectionWizardProps) {
             </div>
           )}
 
-          <p className="text-xs text-slate-500">For a shared database, use a dedicated PostgreSQL monitoring role.</p>
+          <p className="text-xs text-[var(--wb-muted)]">For a shared database, use a dedicated PostgreSQL monitoring role.</p>
 
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="wb-primary w-full justify-center disabled:cursor-not-allowed disabled:opacity-50"
           >
             {loading ? (
               <>

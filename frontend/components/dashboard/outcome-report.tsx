@@ -79,56 +79,66 @@ export function OutcomeReport({id, revision}: {id: number; revision: number}) {
     {time:c.deployed, mean_ms:null, calls_per_second:null},
     ...report.comparison.intervals.map(i => ({...i, time:i.end})),
   ];
-  const verdictColor = report?.status === "Improvement" ? "text-emerald-800 dark:text-emerald-300"
-    : report?.status === "Inconclusive" || report?.status === "Regression" ? "text-amber-800 dark:text-amber-300"
-    : "text-slate-900 dark:text-slate-100";
-  return <section aria-labelledby="observed-outcome" className="min-w-0 space-y-4 rounded-xl border border-slate-200 bg-white p-3 sm:p-5 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
-    <h2 id="observed-outcome" tabIndex={-1} className="text-sm font-medium text-slate-600 dark:text-slate-300">Observed query performance</h2>
-    <p role="status" className={message ? "" : "sr-only"}>{message}</p>
+  const percent = report?.difference_pct;
+  const highlightPercent = percent != null && percent !== 0;
+  const change = report?.difference_ms;
+  const comparison = change == null ? null : `${show(Math.abs(change))} ms/call ${change < 0 ? "faster" : change > 0 ? "slower" : "difference"}`;
+  const verdictColor = report?.status === "Improvement" ? "wb-outcome-improvement"
+    : report?.status === "Inconclusive" || report?.status === "Regression" ? "wb-outcome-caution" : "";
+  return <section aria-labelledby="observed-outcome" className="wb-surface min-w-0">
+    <header data-tone={report?.status === "Improvement" ? "positive" : "caution"}
+      className="wb-outcome-hero rounded-t-[inherit] px-4 py-5 sm:px-6 sm:py-6">
+      <h2 id="observed-outcome" tabIndex={-1} className="wb-muted text-sm font-medium">Observed query performance</h2>
+      <p role="status" className={message ? "wb-muted mt-2 text-sm" : "sr-only"}>{message}</p>
+      {report && c && <>
+        <div className={`mt-3 min-w-0 ${verdictColor}`}>
+          {highlightPercent && <p className="text-sm font-semibold">{report.status}</p>}
+          <p className={`mt-1 break-words ${highlightPercent ? "wb-outcome-value tabular-nums" : "text-2xl font-semibold tracking-tight"}`}>
+            {highlightPercent ? `${show(Math.abs(percent))}%` : report.status}
+          </p>
+        </div>
+        {(report.reason || comparison) && <p className="mt-2 max-w-prose text-sm">{report.reason || comparison}</p>}
+        <p className="wb-muted mt-3 break-words text-xs">Deployment <code className="wb-mono font-semibold">{c.reference}</code></p>
+      </>}
+    </header>
     {report && c && points && intervals && <>
-      <div className="space-y-1">
-        <p className={`text-2xl font-semibold tracking-tight ${verdictColor}`}>{report.status}</p>
-        <p>{report.reason || (report.difference_ms == null ? "Mean execution time is unavailable." :
-          `${show(Math.abs(report.difference_ms))} ms/call ${report.difference_ms < 0 ? "faster" : report.difference_ms > 0 ? "slower" : "difference"}` +
-          (report.difference_pct ? ` (${show(Math.abs(report.difference_pct))}%)` : ""))}</p>
-        <p className="break-words text-slate-600 dark:text-slate-300">Deployment <strong>{c.reference}</strong></p>
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="wb-outcome-windows grid">
         {([
           {label: "Baseline", summary: report.baseline},
           {label: "After deploy", summary: report.comparison},
-        ]).map(({label, summary}) => <div key={label} className="min-w-0 rounded-lg bg-slate-50 p-3 dark:bg-slate-800">
-          <h3 className="font-medium">{label}</h3>
-          <dl className="mt-2 space-y-1 tabular-nums">
+        ]).map(({label, summary}) => <div key={label} className="wb-outcome-window min-w-0 px-3 py-4 sm:px-6">
+          <h3 className="text-sm font-semibold">{label}</h3>
+          <dl className="mt-2 space-y-2">
             <div>
-              <dt className="text-xs text-slate-600 dark:text-slate-300">Mean execution time</dt>
-              <dd className="text-lg font-semibold">{summary.mean_ms == null ? "Unavailable" : `${show(summary.mean_ms)} ms/call`}</dd>
+              <dt className="wb-muted text-xs">Mean execution time</dt>
+              <dd className="mt-0.5 text-2xl font-semibold leading-none tracking-tight tabular-nums">{summary.mean_ms == null ? "Unavailable" : <>
+                {show(summary.mean_ms)} <span className="wb-muted text-sm font-medium tracking-normal">ms/call</span>
+              </>}</dd>
             </div>
-            <div className="flex flex-wrap items-baseline justify-between gap-x-2">
-              <dt>Calls observed</dt><dd className="font-medium">{summary.calls.toLocaleString()}</dd>
+            <div className="wb-muted flex flex-wrap items-baseline justify-between gap-x-2 text-sm">
+              <dt>Calls observed</dt><dd className="wb-mono font-medium">{summary.calls.toLocaleString()}</dd>
             </div>
-            <div className="flex flex-wrap items-baseline justify-between gap-x-2">
-              <dt>Evidence coverage</dt><dd className="font-medium">{show(summary.covered_seconds)} s</dd>
+            <div className="wb-muted flex flex-wrap items-baseline justify-between gap-x-2 text-sm">
+              <dt>Evidence coverage</dt><dd className="wb-mono font-medium">{show(summary.covered_seconds)} s</dd>
             </div>
           </dl>
         </div>)}
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <button type="button" className="rounded-md bg-blue-700 px-3 py-2 font-medium text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+      <div className="wb-rule flex flex-wrap items-center gap-2 border-t px-4 py-3 sm:px-6">
+        <button type="button" className="wb-primary"
           onClick={async () => {
             try {
               await navigator.clipboard.writeText(markdown(report));
               setCopyStatus("PR summary copied.");
             } catch { setCopyStatus("Clipboard unavailable. Export the JSON report instead."); }
           }}>Copy PR summary</button>
-        <button type="button" className="underline" onClick={download}>Export report as JSON</button>
-        <span role="status">{copyStatus}</span>
+        <button type="button" className="wb-control" onClick={download}>Export report as JSON</button>
+        <span role="status" className="wb-muted text-xs">{copyStatus}</span>
       </div>
 
-      <details className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
-        <summary className="cursor-pointer font-medium">Inspect sample intervals</summary>
+      <details className="wb-disclosure mx-4 mb-3 sm:mx-6">
+        <summary className="cursor-pointer text-sm font-medium">Inspect sample intervals</summary>
         <div className="mt-3 space-y-3">
           <p>Deployed at {when(c.deployed)}. Times use {Intl.DateTimeFormat().resolvedOptions().timeZone}. Source <code>{report.source}</code>.</p>
           <dl className="space-y-2">
@@ -162,6 +172,6 @@ export function OutcomeReport({id, revision}: {id: number; revision: number}) {
         </div>
       </details>
     </>}
-    <button type="button" className="underline" onClick={() => setRefresh(n => n + 1)}>Refresh report</button>
+    <button type="button" className="wb-link mx-4 mb-3 text-xs sm:mx-6" onClick={() => setRefresh(n => n + 1)}>Refresh report</button>
   </section>;
 }

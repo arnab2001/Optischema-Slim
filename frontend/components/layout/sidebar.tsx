@@ -13,8 +13,7 @@ import {
     ChevronDown,
     Plus,
     Check,
-    Star,
-    RefreshCw
+    DatabaseZap
 } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { useState, useEffect } from "react";
@@ -38,19 +37,15 @@ const navItems = [
 ];
 
 export function Sidebar({compact = false}: {compact?: boolean}) {
-    const { isSidebarCollapsed: collapsed, toggleSidebar, theme } = useAppStore();
+    const { isSidebarCollapsed: collapsed, toggleSidebar } = useAppStore();
     const isSidebarCollapsed = compact || collapsed;
-    const { isConnected, connectionString, syncStatus } = useConnectionStore();
+    const { isConnected, syncStatus } = useConnectionStore();
     const { pathname } = useLocation();
     const [connectionDropdownOpen, setConnectionDropdownOpen] = useState(false);
     const [savedConnections, setSavedConnections] = useState<SavedConnection[]>([]);
     const [activeConnectionId, setActiveConnectionId] = useState<number | null>(null);
     const [activeConnectionName, setActiveConnectionName] = useState<string | null>(null);
     const [switching, setSwitching] = useState(false);
-    const [aiReady, setAiReady] = useState(true); // Default true to avoid flash
-
-    const isDark = theme === "dark";
-
     // Fetch saved connections and current status
     const fetchConnections = async () => {
         const apiUrl = import.meta.env.VITE_API_URL || "";
@@ -71,13 +66,6 @@ export function Sidebar({compact = false}: {compact?: boolean}) {
                 setActiveConnectionName(saved?.name || (current ? `${current.host}/${current.database}` : null));
             }
 
-            // Check AI Status for sidebar warning
-            const healthRes = await fetch(`${apiUrl}/api/health/check`);
-            if (healthRes.ok) {
-                const health = await healthRes.json();
-                // If openai field (ai_healthy) is false, show warning
-                setAiReady(health.openai);
-            }
         } catch (error) {
             console.error("Failed to fetch connections:", error);
         }
@@ -127,190 +115,69 @@ export function Sidebar({compact = false}: {compact?: boolean}) {
         }
     };
 
-    // Display name: prefer saved connection name, fallback to masked connection string
-    const displayName = activeConnectionName || (connectionString
-        ? connectionString.replace(/:[^:@]+@/, ":****@").substring(0, 30) + "..."
-        : isConnected ? "Connected" : "No connection");
-
-    // Mask connection string for display
-    const maskedConnection = connectionString
-        ? connectionString.replace(/:[^:@]+@/, ":****@").substring(0, 35) + "..."
-        : "No connection";
+    const displayName = activeConnectionName || (isConnected ? "Connected" : "No connection");
 
     return (
-        <aside
-            className={`fixed left-0 top-0 h-full z-30 transition-all duration-300 ${isSidebarCollapsed ? "w-16" : "w-64"
-                } ${isDark ? "bg-slate-800 border-slate-700" : "bg-white border-slate-200"} border-r`}
-        >
-            <div className="flex flex-col h-full">
-                {/* Logo / Brand */}
-                <div className={`h-16 flex items-center px-4 border-b ${isDark ? "border-slate-700" : "border-slate-200"}`}>
-                    {!isSidebarCollapsed && (
-                        <div className="flex items-center gap-2">
-                            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center">
-                                <Database className="w-4 h-4 text-white" />
-                            </div>
-                            <span className={`font-bold text-lg ${isDark ? "text-white" : "text-slate-800"}`}>
-                                OptiSchema
+        <aside className={`wb-rail fixed inset-y-0 left-0 z-30 flex flex-col border-r ${isSidebarCollapsed ? "w-14" : "w-52"}`}>
+            <Link to="/" aria-label="OptiSchema Slim home" className={`flex h-14 shrink-0 items-center gap-2.5 ${isSidebarCollapsed ? "justify-center" : "px-4"}`}>
+                <span className="wb-mark"><DatabaseZap className="size-[17px]" aria-hidden="true" /></span>
+                {!isSidebarCollapsed && <span className="text-[15px] font-semibold tracking-tight">OptiSchema <span className="font-normal text-[#a8c3b4]">Slim</span></span>}
+            </Link>
+
+            <div className="relative px-2 py-3">
+                <button type="button"
+                    onClick={() => setConnectionDropdownOpen(!connectionDropdownOpen)}
+                    aria-expanded={connectionDropdownOpen} aria-controls="workspace-connections"
+                    aria-label={isSidebarCollapsed ? "Database connections" : undefined}
+                    title={isSidebarCollapsed ? displayName : undefined}
+                    className={`wb-rail-control flex w-full items-center gap-2 rounded-lg text-left ${isSidebarCollapsed ? "h-10 justify-center" : "px-2.5 py-2"}`}>
+                    <Database className="size-4 shrink-0 text-[#a4c1b2]" aria-hidden="true" />
+                    {!isSidebarCollapsed && <span className="min-w-0 flex-1">
+                        <span className="block truncate text-xs font-medium">{displayName}</span>
+                        <span className="mt-0.5 block text-[11px] text-[#bacdc2]">{isConnected ? "PostgreSQL connected" : "Connect PostgreSQL"}</span>
+                    </span>}
+                    {!isSidebarCollapsed && <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />}
+                </button>
+
+                <div id="workspace-connections" hidden={!connectionDropdownOpen}
+                    className={`wb-surface absolute z-10 max-h-[65dvh] overflow-auto p-1.5 text-[var(--wb-text)] shadow-lg ${isSidebarCollapsed ? "left-full top-3 w-56" : "inset-x-2 top-full"}`}>
+                    {savedConnections.map(conn => (
+                        <button key={conn.id} type="button" onClick={() => handleSwitchConnection(conn.id)}
+                            disabled={switching || conn.id === activeConnectionId}
+                            className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm hover:bg-[var(--wb-raised)] disabled:cursor-default">
+                            {conn.id === activeConnectionId ? <Check className="size-4 shrink-0" aria-hidden="true" /> : <Database className="size-4 shrink-0" aria-hidden="true" />}
+                            <span className="min-w-0">
+                                <span className="block truncate font-medium">{conn.name}</span>
+                                <span className="wb-muted block truncate text-xs">{conn.host}/{conn.database}</span>
                             </span>
-                        </div>
-                    )}
-                    {isSidebarCollapsed && (
-                        <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center mx-auto">
-                            <Database className="w-4 h-4 text-white" />
-                        </div>
-                    )}
-                </div>
-
-                {/* Connection Switcher */}
-                <div className={`p-3 border-b ${isDark ? "border-slate-700" : "border-slate-200"}`}>
-                    {!isSidebarCollapsed ? (
-                        <button
-                            onClick={() => setConnectionDropdownOpen(!connectionDropdownOpen)}
-                            className={`w-full p-3 rounded-lg text-left transition-colors ${isDark
-                                ? "bg-slate-700 hover:bg-slate-600"
-                                : "bg-slate-50 hover:bg-slate-100"
-                                }`}
-                        >
-                            <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-2 min-w-0">
-                                    <div className={`w-2 h-2 rounded-full ${isConnected ? "bg-green-500" : "bg-slate-400"}`} />
-                                    <div className="min-w-0">
-                                        {activeConnectionName ? (
-                                            <>
-                                                <span className={`text-xs font-semibold block truncate ${isDark ? "text-slate-200" : "text-slate-700"}`}>
-                                                    {activeConnectionName}
-                                                </span>
-                                                <span className={`text-[10px] block truncate ${isDark ? "text-slate-400" : "text-slate-500"}`}>
-                                                    {isConnected ? "Connected" : "Disconnected"}
-                                                </span>
-                                            </>
-                                        ) : (
-                                            <span className={`text-xs font-medium truncate ${isDark ? "text-slate-300" : "text-slate-600"}`}>
-                                                {isConnected ? displayName : "Not Connected"}
-                                            </span>
-                                        )}
-                                    </div>
-                                </div>
-                                <ChevronDown className={`w-4 h-4 shrink-0 ${isDark ? "text-slate-400" : "text-slate-500"} ${connectionDropdownOpen ? "rotate-180" : ""} transition-transform`} />
-                            </div>
                         </button>
-                    ) : (
-                        <button
-                            onClick={() => setConnectionDropdownOpen(!connectionDropdownOpen)}
-                            className={`w-10 h-10 mx-auto flex items-center justify-center rounded-lg ${isDark ? "bg-slate-700" : "bg-slate-100"
-                                }`}
-                            title={activeConnectionName || maskedConnection}
-                        >
-                            <div className={`w-2 h-2 rounded-full ${isConnected ? "bg-green-500" : "bg-slate-400"}`} />
-                        </button>
-                    )}
-
-                    {/* Connection Dropdown */}
-                    {connectionDropdownOpen && !isSidebarCollapsed && (
-                        <div className={`mt-2 rounded-lg border shadow-lg overflow-hidden ${isDark ? "bg-slate-700 border-slate-600" : "bg-white border-slate-200"
-                            }`}>
-                            {/* Saved Connections */}
-                            {savedConnections.length > 0 && (
-                                <div className={`py-1 border-b ${isDark ? "border-slate-600" : "border-slate-100"}`}>
-                                    <div className={`px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider ${isDark ? "text-slate-400" : "text-slate-400"}`}>
-                                        Saved Connections
-                                    </div>
-                                    {savedConnections.map((conn) => (
-                                        <button
-                                            key={conn.id}
-                                            onClick={() => handleSwitchConnection(conn.id)}
-                                            disabled={switching || conn.id === activeConnectionId}
-                                            className={`w-full flex items-center gap-2 px-3 py-2 text-sm text-left transition-colors ${conn.id === activeConnectionId
-                                                ? isDark ? "bg-blue-600/20 text-blue-400" : "bg-blue-50 text-blue-600"
-                                                : isDark ? "text-slate-300 hover:bg-slate-600" : "text-slate-600 hover:bg-slate-50"
-                                                } ${switching ? "opacity-50 cursor-wait" : ""}`}
-                                        >
-                                            {conn.id === activeConnectionId ? (
-                                                <Check className="w-4 h-4 shrink-0" />
-                                            ) : (
-                                                <Star className="w-4 h-4 shrink-0 text-yellow-500" />
-                                            )}
-                                            <div className="min-w-0 flex-1">
-                                                <div className="font-medium truncate">{conn.name}</div>
-                                                <div className={`text-[10px] truncate ${isDark ? "text-slate-400" : "text-slate-500"}`}>
-                                                    {conn.host}/{conn.database}
-                                                </div>
-                                            </div>
-                                        </button>
-                                    ))}
-                                </div>
-                            )}
-
-                            {/* Add New Connection */}
-                            <Link
-                                to="/"
-                                className={`flex items-center gap-2 px-3 py-2.5 text-sm ${isDark ? "text-slate-300 hover:bg-slate-600" : "text-slate-600 hover:bg-slate-50"
-                                    }`}
-                                onClick={() => setConnectionDropdownOpen(false)}
-                            >
-                                <Plus className="w-4 h-4" />
-                                <span>Add New Connection</span>
-                            </Link>
-                        </div>
-                    )}
-                </div>
-
-                {/* Navigation */}
-                <nav className="flex-1 p-3 space-y-1">
-                    {navItems.map((item) => {
-                        const isActive = pathname === item.href;
-                        const Icon = item.icon;
-
-                        return (
-                            <Link
-                                key={item.href}
-                                to={item.href}
-                                aria-label={isSidebarCollapsed ? item.label : undefined}
-                                aria-current={isActive ? "page" : undefined}
-                                title={isSidebarCollapsed ? item.label : undefined}
-                                className={`flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors relative ${isActive
-                                    ? isDark
-                                        ? "bg-blue-600 text-white"
-                                        : "bg-blue-50 text-blue-600"
-                                    : isDark
-                                        ? "text-slate-400 hover:text-white hover:bg-slate-700"
-                                        : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
-                                    }`}
-                            >
-                                <Icon className="w-5 h-5 shrink-0" />
-                                {!isSidebarCollapsed && (
-                                    <span className="text-sm font-medium">{item.label}</span>
-                                )}
-                                {/* Red Dot for Missing AI Config */}
-                                {item.label === "Settings" && !aiReady && (
-                                    <div className="absolute top-2 right-2 w-2 h-2 bg-red-500 rounded-full animate-pulse shadow-sm shadow-red-500/50" title="AI Provider Missing" />
-                                )}
-                            </Link>
-                        );
-                    })}
-                </nav>
-
-                {/* Collapse Toggle */}
-                <div className={`p-3 border-t ${isDark ? "border-slate-700" : "border-slate-200"}`}>
-                    <button
-                        onClick={toggleSidebar} disabled={compact}
-                        className={`w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg transition-colors ${isDark
-                            ? "text-slate-400 hover:text-white hover:bg-slate-700"
-                            : "text-slate-500 hover:text-slate-700 hover:bg-slate-100"
-                            }`}
-                    >
-                        {isSidebarCollapsed ? (
-                            <ChevronRight className="w-5 h-5" />
-                        ) : (
-                            <>
-                                <ChevronLeft className="w-5 h-5" />
-                                <span className="text-sm">Collapse</span>
-                            </>
-                        )}
-                    </button>
+                    ))}
+                    <Link to="/" className="flex items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-[var(--wb-raised)]"
+                        onClick={() => setConnectionDropdownOpen(false)}>
+                        <Plus className="size-4" aria-hidden="true" /> Connect a database
+                    </Link>
                 </div>
             </div>
+
+            <nav aria-label="Workspace" className="flex-1 space-y-1 px-2">
+                {navItems.map(({href, label, icon: Icon}) => (
+                    <Link key={href} to={href}
+                        aria-label={isSidebarCollapsed ? label : undefined}
+                        aria-current={pathname === href ? "page" : undefined}
+                        title={isSidebarCollapsed ? label : undefined}
+                        className={`wb-nav-link flex h-10 items-center gap-2.5 rounded-lg ${isSidebarCollapsed ? "justify-center" : "px-2.5"}`}>
+                        <Icon className="size-[17px] shrink-0" aria-hidden="true" />
+                        {!isSidebarCollapsed && <span className="text-[13px] font-medium">{label}</span>}
+                    </Link>
+                ))}
+            </nav>
+
+            {!compact && <div className="p-2">
+                <button type="button" onClick={toggleSidebar} aria-label={collapsed ? "Expand navigation" : "Collapse navigation"}
+                    className={`wb-nav-link flex h-10 w-full items-center gap-2 rounded-lg px-2.5 ${collapsed ? "justify-center" : ""}`}>
+                    {collapsed ? <ChevronRight className="size-4" aria-hidden="true" /> : <><ChevronLeft className="size-4" aria-hidden="true" /><span className="text-xs">Collapse</span></>}
+                </button>
+            </div>}
         </aside>
     );
 }

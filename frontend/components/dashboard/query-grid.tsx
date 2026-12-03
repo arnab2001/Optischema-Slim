@@ -1,8 +1,8 @@
 "use client";
 
-import { useAppStore } from "@/store/appStore";
-import { Database, Search, ArrowUpDown } from "lucide-react";
+import { Database, Search, ArrowUpDown, Check } from "lucide-react";
 import { useState } from "react";
+import { Link } from "react-router-dom";
 
 import { trackingKey } from "./tracking-panel";
 
@@ -41,9 +41,6 @@ export function QueryGrid({
     onTrack,
     trackedKeys,
 }: QueryGridProps) {
-    const { theme } = useAppStore();
-    const isDark = theme === "dark";
-
     const [sortField, setSortField] = useState<SortField>("total_time");
     const [sortDir, setSortDir] = useState<SortDir>("desc");
 
@@ -65,36 +62,19 @@ export function QueryGrid({
 
     if (!isConnected) {
         return (
-            <div className={`rounded-xl border p-12 text-center ${isDark ? "bg-slate-800 border-slate-700" : "bg-white border-slate-200"
-                }`}>
-                <Database className={`w-12 h-12 mx-auto mb-4 ${isDark ? "text-slate-600" : "text-slate-300"}`} />
-                <p className={isDark ? "text-slate-400" : "text-slate-500"}>
-                    Connect to a database to view query metrics
-                </p>
-            </div>
-        );
-    }
-
-    if (loading && metrics.length === 0) {
-        return (
-            <div className={`rounded-xl border p-12 ${isDark ? "bg-slate-800 border-slate-700" : "bg-white border-slate-200"
-                }`}>
-                <div className="flex items-center justify-center gap-3">
-                    <div className="w-5 h-5 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
-                    <span className={isDark ? "text-slate-400" : "text-slate-500"}>Loading metrics...</span>
-                </div>
+            <div className="wb-surface p-8 text-center">
+                <Database className="wb-muted mx-auto mb-3 size-6" aria-hidden="true" />
+                <p className="wb-muted mb-3 text-sm">Connect to a database to view query metrics.</p>
+                <Link to="/" className="wb-primary">Connect a database</Link>
             </div>
         );
     }
 
     if (metrics.length === 0) {
         return (
-            <div className={`rounded-xl border p-12 text-center ${isDark ? "bg-slate-800 border-slate-700" : "bg-white border-slate-200"
-                }`}>
-                <Search className={`w-12 h-12 mx-auto mb-4 ${isDark ? "text-slate-600" : "text-slate-300"}`} />
-                <p className={isDark ? "text-slate-400" : "text-slate-500"}>
-                    No queries found matching your filters
-                </p>
+            <div className="wb-surface wb-muted flex items-center justify-center gap-2 p-8 text-sm">
+                {!loading && <Search className="size-4" aria-hidden="true" />}
+                {loading ? "Loading metrics…" : "No queries match the current filters."}
             </div>
         );
     }
@@ -102,88 +82,75 @@ export function QueryGrid({
     const renderSortHeader = (field: SortField, label: string) => (
         <th scope="col"
             aria-sort={sortField === field ? (sortDir === "desc" ? "descending" : "ascending") : undefined}
-            className="px-4 py-3 text-right">
+            className="px-3 py-3 text-right">
             <button type="button" onClick={() => handleSort(field)}
-                className={`inline-flex items-center gap-1 rounded focus-visible:outline focus-visible:outline-2 ${sortField === field
-                    ? isDark ? "text-blue-400" : "text-blue-700"
-                    : ""}`}>
+                className={`inline-flex items-center justify-end gap-1 rounded text-right ${sortField === field ? "wb-link" : ""}`}>
                 {label}
-                <ArrowUpDown className="h-3 w-3" aria-hidden="true" />
+                <ArrowUpDown className="size-3 shrink-0" aria-hidden="true" />
             </button>
         </th>
     );
 
     return (
-        <div className={`rounded-xl border overflow-hidden ${isDark ? "bg-slate-800 border-slate-700" : "bg-white border-slate-200"
-            }`}>
-            <div className="max-h-[65vh] overflow-auto">
-                <table className="w-full text-sm">
-                    <thead className={isDark ? "bg-slate-900" : "bg-slate-50"}>
-                        <tr className={`text-[10px] uppercase tracking-widest font-bold ${isDark ? "text-slate-500 border-b border-slate-700" : "text-slate-400 border-b border-slate-100"
-                            }`}>
-                            <th className="px-6 py-4 text-left">Query Source</th>
-                            <th className="px-6 py-4 text-right whitespace-nowrap">Cache hit</th>
-                            <th className="px-6 py-4 text-left w-48">Share of sampled query time</th>
+        <div className="wb-surface overflow-hidden">
+            <div className="wb-scroll max-h-[52vh] overflow-auto" role="region" aria-label="Query metrics table" tabIndex={0}>
+                <table className="wb-data-table w-full min-w-[710px] text-[13px]">
+                    <thead className="sticky top-0 z-20">
+                        <tr className="border-b text-xs">
+                            <th scope="col" className="px-3 py-3 text-left">Query source</th>
+                            <th scope="col" className="whitespace-nowrap px-3 py-3 text-right">Cache hit</th>
+                            <th scope="col" className="w-36 px-3 py-3 text-left">Share of sampled query time</th>
                             {renderSortHeader("calls", "Calls")}
                             {renderSortHeader("mean_time", "Mean execution time")}
                             {renderSortHeader("total_time", "Total time")}
-                            <th className={`sticky right-0 z-10 whitespace-nowrap border-l px-3 py-4 text-right ${isDark
-                                ? "border-slate-700 bg-slate-900" : "border-slate-200 bg-slate-50"}`}>Tracking</th>
+                            <th scope="col" className="wb-sticky sticky right-0 z-10 whitespace-nowrap border-l px-3 py-3 text-right">Tracking</th>
                         </tr>
                     </thead>
-                    <tbody className={`divide-y ${isDark ? "divide-slate-700/50" : "divide-slate-100"}`}>
-                        {sortedMetrics.map((m, idx) => {
+                    <tbody>
+                        {sortedMetrics.map(m => {
                             const impactPercent = totalDbTime > 0 ? (m.total_time / totalDbTime) * 100 : null;
                             const hits = m.shared_blks_hit ?? 0;
                             const accesses = hits + (m.shared_blks_read ?? 0);
                             const hitRatio = accesses > 0 ? hits / accesses * 100 : null;
+                            const key = trackingKey(m);
+                            const tracking = trackedKeys.has(key);
 
                             return (
-                                <tr
-                                    key={`${m.queryid}-${idx}`}
-                                    onClick={() => onRowClick(m)}
-                                    className={`group cursor-pointer transition-all duration-150 ${isDark
-                                        ? "hover:bg-slate-700/50"
-                                        : "hover:bg-blue-50/40"
-                                        }`}
-                                >
-                                    <td className="px-6 py-5">
-                                        <button type="button"
-                                            className={`max-w-lg truncate text-left font-mono text-[11px] hover:underline ${isDark ? "text-slate-200" : "text-slate-800"}`}
+                                <tr key={key} className="cursor-pointer"
+                                    onClick={event => onRowClick(m, event.currentTarget.querySelector("button") ?? undefined)}>
+                                    <td className="max-w-64 px-3 py-2.5 lg:max-w-sm 2xl:max-w-lg">
+                                        <button type="button" className="wb-mono wb-link block w-full truncate text-left text-xs"
                                             onClick={event => {
                                                 event.stopPropagation();
                                                 onRowClick(m, event.currentTarget);
-                                            }}
-                                        >
+                                            }}>
                                             {m.query.slice(0, 100)}{m.query.length > 100 ? "…" : ""}
                                         </button>
                                     </td>
-                                    <td className="px-6 py-5 text-right tabular-nums text-xs">
+                                    <td className="wb-mono px-3 py-2.5 text-right text-xs">
                                         {hitRatio == null ? <abbr title="No shared block accesses recorded">N/A</abbr> : `${hitRatio.toFixed(1)}%`}
                                     </td>
-                                    <td className="px-6 py-5 tabular-nums text-xs">
-                                        {impactPercent == null ? <abbr title="No time recorded in the query sample">N/A</abbr> : `${impactPercent.toFixed(1)}%`}
+                                    <td className="px-3 py-2.5 text-xs">
+                                        {impactPercent == null ? <abbr title="No time recorded in the query sample">N/A</abbr> :
+                                            <div className="flex items-center gap-2">
+                                                <div className="wb-raised h-1.5 w-14 shrink-0 overflow-hidden rounded-full" aria-hidden="true">
+                                                    <div className="h-full rounded-full bg-[var(--wb-accent)]" style={{width: `${impactPercent}%`}} />
+                                                </div>
+                                                <span className="wb-mono">{impactPercent.toFixed(1)}%</span>
+                                            </div>}
                                     </td>
-                                    <td className={`px-6 py-5 text-right tabular-nums text-xs ${isDark ? "text-slate-300" : "text-slate-600"
-                                        }`}>
-                                        {m.calls.toLocaleString()}
+                                    <td className="wb-mono px-3 py-2.5 text-right text-xs">{m.calls.toLocaleString()}</td>
+                                    <td className={`wb-mono whitespace-nowrap px-3 py-2.5 text-right text-xs ${m.mean_time > 500 ? "wb-caution font-semibold" : ""}`}>
+                                        {m.mean_time.toFixed(1)} ms
                                     </td>
-                                    <td className={`px-6 py-5 text-right tabular-nums text-xs ${m.mean_time > 500
-                                        ? "text-red-500 font-bold"
-                                        : isDark ? "text-slate-300" : "text-slate-600"
-                                        }`}>
-                                        {m.mean_time.toFixed(1)}ms
+                                    <td className="wb-mono whitespace-nowrap px-3 py-2.5 text-right text-xs font-semibold">
+                                        {Math.round(m.total_time).toLocaleString()} ms
                                     </td>
-                                    <td className={`px-6 py-5 text-right tabular-nums text-xs font-semibold ${isDark ? "text-slate-200" : "text-slate-900"
-                                        }`}>
-                                        {m.total_time.toFixed(0).toLocaleString()}ms
-                                    </td>
-                                    <td className={`sticky right-0 whitespace-nowrap border-l px-3 py-5 text-right ${isDark
-                                        ? "border-slate-700 bg-slate-800" : "border-slate-200 bg-white"}`}>
-                                        <button type="button" className="font-medium text-blue-700 underline dark:text-blue-300" onClick={event => {
+                                    <td className="wb-sticky sticky right-0 whitespace-nowrap border-l px-2 py-2 text-right">
+                                        <button type="button" className={`wb-row-action ${tracking ? "wb-row-tracked" : ""}`} onClick={event => {
                                             event.stopPropagation();
                                             onTrack(m);
-                                        }}>{trackedKeys.has(trackingKey(m)) ? "Tracking" : "Track query"}</button>
+                                        }}>{tracking && <Check className="size-3.5" aria-hidden="true" />}{tracking ? "Tracking" : "Track query"}</button>
                                     </td>
                                 </tr>
                             );

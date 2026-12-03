@@ -27,15 +27,13 @@ export function ChartsRow({ metrics }: ChartsRowProps) {
 
     const stats = useMemo(() => calculateDashboardStats(metrics), [metrics]);
 
-    const cardClass = `p-4 rounded-xl border ${isDark
-        ? "bg-slate-800 border-slate-700"
-        : "bg-white border-slate-200"}`;
+    const cardClass = "wb-raised wb-rule min-w-0 rounded-lg border p-3";
 
     const textClass = isDark ? "text-slate-400" : "text-slate-500";
     const titleClass = `text-sm font-medium mb-4 ${isDark ? "text-slate-300" : "text-slate-700"}`;
 
     return (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
             {/* Chart A: Latency Buckets */}
             <div className={cardClass}>
                 <h3 className={titleClass}>Queries by mean execution time</h3>

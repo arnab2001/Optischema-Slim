@@ -14,29 +14,29 @@ interface AppShellProps {
 export function AppShell({ children }: AppShellProps) {
     const { isSidebarCollapsed, theme } = useAppStore();
 
-    const [compact, setCompact] = useState(() => window.matchMedia("(max-width: 639px)").matches);
+    const [compact, setCompact] = useState(() => window.matchMedia("(max-width: 899px)").matches);
     useEffect(() => {
-        const media = window.matchMedia("(max-width: 639px)");
+        const media = window.matchMedia("(max-width: 899px)");
         const sync = () => setCompact(media.matches);
         media.addEventListener("change", sync);
         return () => media.removeEventListener("change", sync);
     }, []);
     return (
-        <div className={`min-h-screen ${theme === "dark" ? "dark bg-slate-900" : "bg-slate-50"}`}>
+        <div className={`workbench min-h-screen ${theme === "dark" ? "dark" : ""}`}>
             <Toaster position="top-right" richColors />
 
-            <div className="flex h-screen overflow-hidden">
+            <div className="flex h-dvh overflow-hidden">
                 {/* Sidebar */}
                 <Sidebar compact={compact} />
 
                 {/* Main Content */}
-                <div className={`min-w-0 flex-1 flex flex-col transition-all duration-300 ${compact || isSidebarCollapsed ? "ml-16" : "ml-64"
+                <div className={`flex min-w-0 flex-1 flex-col ${compact || isSidebarCollapsed ? "ml-14" : "ml-52"
                     }`}>
                     {/* Top Bar */}
                     <TopBar />
 
                     {/* Page Content */}
-                    <main className="min-w-0 flex-1 overflow-auto p-2 sm:p-4">
+                    <main className="min-w-0 flex-1 overflow-auto px-3 pb-6 pt-5 sm:px-6 sm:pt-6 xl:px-9">
                         {children}
                     </main>
                 </div>

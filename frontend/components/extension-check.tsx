@@ -64,21 +64,21 @@ export function ExtensionCheck({ onBack }: { onBack?: () => void }) {
   }
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-5">
+    <section className="wb-surface p-4">
       <h2 className="font-semibold">Database setup</h2>
-      {checking ? <p role="status" className="mt-2 text-sm text-slate-600">Checking PostgreSQL extensions…</p> : (
-        <ul className="mt-3 divide-y divide-slate-200">
+      {checking ? <p role="status" className="mt-2 text-sm text-[var(--wb-muted)]">Checking PostgreSQL extensions…</p> : (
+        <ul className="mt-3 divide-y divide-[var(--wb-border)]">
           {readiness?.extensions.map((extension) => {
             const tracking = extension.name === "pg_stat_statements";
             const active = extension.enabled && !extension.preload_missing && extension.readable !== false;
             return (
               <li key={extension.name} className="py-3 text-sm">
                 <p className="font-medium">{tracking ? "Statement statistics (required for tracking)" : "Index simulation (optional)"}</p>
-                <p className="mt-1 text-slate-600"><code>{extension.name}</code> · {active ? "Active" : "Unavailable"}</p>
-                {!active && extension.remediation && <p className="mt-2 text-slate-600">{extension.remediation}</p>}
+                <p className="mt-1 text-[var(--wb-muted)]"><code>{extension.name}</code> · {active ? "Active" : "Unavailable"}</p>
+                {!active && extension.remediation && <p className="mt-2 text-[var(--wb-muted)]">{extension.remediation}</p>}
                 {!extension.enabled && !observationOnly && extension.available && !extension.preload_missing && (
                   <button type="button" disabled={enabling !== null} onClick={() => enable(extension.name)}
-                    className="mt-2 text-sm font-medium text-blue-700 underline disabled:opacity-60">
+                    className="mt-2 text-sm font-medium wb-link underline disabled:opacity-60">
                     {enabling === extension.name ? "Enabling…" : `Enable ${extension.name}`}
                   </button>
                 )}
@@ -94,12 +94,12 @@ export function ExtensionCheck({ onBack }: { onBack?: () => void }) {
         </p>
       )}
       {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
-      <Link to="/dashboard" className="mt-4 inline-flex items-center gap-2 rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium hover:bg-slate-50">
+      <Link to="/dashboard" className="wb-control mt-4">
         Open Monitor <ArrowRight className="size-4" aria-hidden="true" />
       </Link>
       <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-sm">
-        <button type="button" disabled={checking || enabling !== null} onClick={checkExtensions} className="text-blue-700 underline disabled:opacity-60">Check again</button>
-        {onBack && <button type="button" className="text-blue-700 underline" onClick={onBack}>Use a different database</button>}
+        <button type="button" disabled={checking || enabling !== null} onClick={checkExtensions} className="wb-link underline disabled:opacity-60">Check again</button>
+        {onBack && <button type="button" className="wb-link underline" onClick={onBack}>Use a different database</button>}
       </div>
     </section>
   );

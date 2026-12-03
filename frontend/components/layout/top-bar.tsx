@@ -19,62 +19,24 @@ export function TopBar() {
     const isDark = theme === "dark";
 
     return (
-        <header className={`h-14 flex items-center justify-between px-6 border-b ${isDark ? "bg-slate-800 border-slate-700" : "bg-white border-slate-200"
-            }`}>
-            {/* Left: Live Mode Indicator */}
-            <div className="flex items-center gap-4">
-                <button
-                    onClick={() => setLiveMode(!isLiveMode)}
-                    aria-label="Automatic metric refresh"
-                    aria-pressed={isLiveMode}
+        <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b wb-rule bg-[var(--wb-surface)] px-3 sm:px-5">
+            <div className="flex min-w-0 items-center gap-3">
+                <button type="button" onClick={() => setLiveMode(!isLiveMode)}
+                    aria-label="Automatic metric refresh" aria-pressed={isLiveMode}
                     title="Toggle automatic metric refresh"
-                    className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${isLiveMode
-                        ? "bg-green-100 text-green-700 hover:bg-green-200"
-                        : isDark
-                            ? "bg-slate-700 text-slate-400 hover:bg-slate-600"
-                            : "bg-slate-100 text-slate-500 hover:bg-slate-200"
-                        }`}
-                >
-                    {isLiveMode ? (
-                        <>
-                            <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-                            Auto refresh
-                        </>
-                    ) : (
-                        <>
-                            <Pause className="w-3 h-3" />
-                            Paused
-                        </>
-                    )}
+                    className="wb-control whitespace-nowrap">
+                    {isLiveMode ? <><span className="size-1.5 rounded-full bg-current" aria-hidden="true" /> Auto refresh</> :
+                        <><Pause className="size-3.5" aria-hidden="true" /> Paused</>}
                 </button>
-
                 <SlimVitals />
             </div>
-
-            {/* Right: Actions */}
-            <div className="flex items-center gap-2">
-                {/* Refresh Button */}
-                <button
-                    onClick={handleRefresh}
-                    className={`p-2 rounded-lg transition-colors ${isDark
-                        ? "text-slate-400 hover:text-white hover:bg-slate-700"
-                        : "text-slate-500 hover:text-slate-700 hover:bg-slate-100"
-                        }`}
-                    title="Refresh data"
-                >
-                    <RefreshCw className="w-4 h-4" />
+            <div className="flex shrink-0 items-center gap-1.5">
+                <button type="button" onClick={handleRefresh} className="wb-icon-control" title="Refresh data" aria-label="Refresh data">
+                    <RefreshCw className="size-4" aria-hidden="true" />
                 </button>
-
-                {/* Theme Toggle */}
-                <button
-                    onClick={toggleTheme}
-                    className={`p-2 rounded-lg transition-colors ${isDark
-                        ? "text-slate-400 hover:text-white hover:bg-slate-700"
-                        : "text-slate-500 hover:text-slate-700 hover:bg-slate-100"
-                        }`}
-                    title={`Switch to ${isDark ? "light" : "dark"} mode`}
-                >
-                    {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+                <button type="button" onClick={toggleTheme} className="wb-icon-control"
+                    title={`Switch to ${isDark ? "light" : "dark"} mode`} aria-label={`Switch to ${isDark ? "light" : "dark"} mode`}>
+                    {isDark ? <Sun className="size-4" aria-hidden="true" /> : <Moon className="size-4" aria-hidden="true" />}
                 </button>
             </div>
         </header>

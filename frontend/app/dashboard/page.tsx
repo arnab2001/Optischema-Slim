@@ -11,7 +11,7 @@ import { QueryGrid } from "@/components/dashboard/query-grid";
 import { InspectorSheet } from "@/components/inspector/inspector-sheet";
 import { useAppStore } from "@/store/appStore";
 import { QueryMetric } from "@/lib/dashboard-math";
-import { ArrowUpRight, Search, X } from "lucide-react";
+import { ArrowUpRight, ChevronDown, Database, Search, X } from "lucide-react";
 
 function queryLink(target: string, query: QueryMetric) {
   if (!target || query.userid == null || query.toplevel == null) return null;
@@ -29,8 +29,8 @@ export default function DashboardPage() {
     if (hash === "#query-explorer") document.getElementById("query-explorer")?.scrollIntoView();
   }, [hash]);
   const { isConnected, observationOnly } = useConnectionStore();
-  const { selectedQueryId, setSelectedQueryId, theme } = useAppStore();
-  const isDark = theme === "dark";
+  const { selectedQueryId, setSelectedQueryId } = useAppStore();
+  const [showBreakdown, setShowBreakdown] = useState(false);
 
   const [sampleSize, setSampleSize] = useState(50);
   // Filters
@@ -169,123 +169,68 @@ export default function DashboardPage() {
 
   return (
     <AppShell>
-      <div className="space-y-5">
-        <header className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-100">Monitor</h1>
-            {targetLabel && <p className="mt-1 break-all text-sm text-slate-600 dark:text-slate-300">{targetLabel}</p>}
+      <div className="wb-page space-y-4">
+        <header className="flex flex-wrap items-end justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="wb-title">Monitor</h1>
+            {targetLabel && <p className="wb-muted mt-2 flex items-center gap-2 text-xs">
+              <Database className="size-3.5 shrink-0" aria-hidden="true" />
+              <code className="wb-mono break-all">{targetLabel}</code>
+            </p>}
           </div>
-          <Link to="/tracked-queries" className="inline-flex items-center gap-2 rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-blue-700 dark:border-slate-600 dark:text-blue-300">
-            Tracked queries <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+          <Link to="/tracked-queries" className="wb-control">
+            Tracked queries <ArrowUpRight className="size-3.5" aria-hidden="true" />
           </Link>
         </header>
-        {isConnected && (
-          <section aria-labelledby="workload-overview" className="space-y-3">
-            <h2 id="workload-overview" className="text-base font-semibold text-slate-900 dark:text-slate-100">Workload overview</h2>
-            <ChartsRow metrics={metrics} />
-          </section>
-        )}
-        {/* Dense Header & Filters */}
-        <div className={`flex flex-col xl:flex-row xl:items-center justify-between gap-4 p-3 rounded-xl border ${isDark ? "bg-slate-800/50 border-slate-700/50" : "bg-white border-slate-200"}`}>
-          {/* Left: Title & Quick Stats */}
-          <div className="flex items-center gap-4">
+
+        <section aria-labelledby="query-explorer" className="wb-toolbar">
+          <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <h2 id="query-explorer" tabIndex={-1} className={`text-lg font-bold leading-tight ${isDark ? "text-white" : "text-slate-800"}`}>
-                Query Impact Explorer
-              </h2>
-              <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-                Find costly queries, then choose Track query to measure a change.
-              </p>
-              <div className="flex items-center gap-2 text-xs mt-1">
-                <span className={isDark ? "text-slate-400" : "text-slate-500"}>
-                  Showing {filteredMetrics.length} of {totalCount} queries
-                </span>
-                <span className={`${isDark ? "text-slate-600" : "text-slate-300"}`}>|</span>
-                <span className={`font-mono tabular-nums ${isDark ? "text-slate-500" : "text-slate-400"}`}>
-                  {totalDbTime.toFixed(0)} ms total time in sample
-                </span>
-              </div>
+              <h2 id="query-explorer" tabIndex={-1} className="text-lg font-semibold tracking-tight">Query Impact Explorer</h2>
+              <p className="wb-muted mt-1 text-sm">Find costly queries, then choose Track query to measure a change.</p>
             </div>
+            {isConnected && lastSuccess && <span className="wb-muted text-xs">
+              <span className="sr-only">Last successful query refresh </span>
+              <span aria-hidden="true">Last refreshed </span>
+              <time dateTime={lastSuccess.toISOString()} className="wb-mono">{lastSuccess.toLocaleTimeString()}</time>
+            </span>}
           </div>
 
-          {/* Center/Right: Controls */}
-          <div className="flex flex-1 flex-col sm:flex-row items-center justify-end gap-3 w-full xl:w-auto">
-
-            {/* Search */}
-            <div className="relative w-full sm:w-64 group">
-              <Search className={`absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 ${isDark ? "text-slate-500 group-focus-within:text-blue-500" : "text-slate-400 group-focus-within:text-blue-500"} transition-colors`} />
-              <input
-                type="text"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search queries…"
-                aria-label="Search queries"
-                className={`w-full h-8 pl-8 pr-8 rounded-lg border text-xs font-medium transition-all ${isDark
-                  ? "bg-slate-900/50 border-slate-600/50 text-white placeholder:text-slate-600 focus:bg-slate-900 focus:border-blue-500/50"
-                  : "bg-slate-50 border-slate-200 text-slate-700 placeholder:text-slate-400 focus:bg-white focus:border-blue-500"
-                  } focus:ring-2 focus:ring-blue-500/20 outline-none`}
-              />
-              {searchTerm && (
-                <button onClick={() => setSearchTerm("")} aria-label="Clear search" className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
-                  <X className="w-3 h-3" />
-                </button>
-              )}
-            </div>
-
-            <div className="h-6 w-px bg-slate-200 dark:bg-slate-700 hidden sm:block" />
-
-            {/* Filters */}
-            <div className="flex items-center gap-2 overflow-x-auto max-w-full pb-1 sm:pb-0">
-              {[
-                { id: "slow", label: "Slow (>500ms)", color: "red" },
-                { id: "high-freq", label: "Freq (>1k)", color: "orange" },
-              ].map(filter => (
-                <button
-                  key={filter.id}
-                  aria-pressed={activeFilter === filter.id}
-                  onClick={() => setActiveFilter(activeFilter === filter.id ? null : filter.id)}
-                  className={`h-7 px-3 rounded-md text-[10px] font-bold uppercase tracking-wider transition-all ${activeFilter === filter.id
-                    ? filter.color === 'red' ? 'bg-red-500 text-white shadow-sm shadow-red-500/20' : 'bg-orange-500 text-white shadow-sm shadow-orange-500/20'
-                    : isDark
-                      ? 'bg-slate-700/50 text-slate-400 hover:bg-slate-700 border border-slate-600'
-                      : 'bg-slate-100 text-slate-500 hover:bg-slate-200 border border-slate-200/50'
-                    }`}
-                >
-                  {filter.label}
-                </button>
-              ))}
-
-              {/* Controls using native select for compactness */}
-              <select
-                aria-label="Query sample size"
-                value={sampleSize}
-                onChange={(e) => setSampleSize(Number(e.target.value))}
-                className={`h-7 pl-2 pr-6 rounded-md text-xs font-medium border cursor-pointer appearance-none ${isDark ? "bg-slate-700 border-slate-600 text-slate-300" : "bg-white border-slate-200 text-slate-600"
-                  }`}
-                style={{ backgroundImage: 'none' }}
-              >
-                {[25, 50, 100].map(s => <option key={s} value={s}>Top {s}</option>)}
-              </select>
-
-              {!observationOnly && <button
-                onClick={handleReset}
-                title="Reset Statistics"
-                className={`h-7 px-3 rounded-md text-[10px] font-bold uppercase tracking-wider transition-all border ${isDark
-                  ? "bg-red-900/10 border-red-900/30 text-red-400 hover:bg-red-900/20"
-                  : "bg-red-50 border-red-100 text-red-600 hover:bg-red-100"
-                  }`}
-              >
-                Reset
+          <div className="mt-3 flex flex-wrap gap-2">
+            <div className="relative min-w-0 grow basis-52 sm:max-w-sm">
+              <Search className="wb-muted pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2" aria-hidden="true" />
+              <input type="search" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Search queries…" aria-label="Search queries" className="wb-control wb-search w-full" />
+              {searchTerm && <button type="button" onClick={() => setSearchTerm("")} aria-label="Clear search"
+                className="wb-muted absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5">
+                <X className="size-4" aria-hidden="true" />
               </button>}
             </div>
+            {[
+              { id: "slow", label: "Slow (>500 ms)" },
+              { id: "high-freq", label: "Frequent (>1k)" },
+            ].map(filter => (
+              <button key={filter.id} type="button" aria-pressed={activeFilter === filter.id}
+                onClick={() => setActiveFilter(activeFilter === filter.id ? null : filter.id)} className="wb-control">
+                {filter.label}
+              </button>
+            ))}
+            <select aria-label="Query sample size" value={sampleSize} onChange={(e) => setSampleSize(Number(e.target.value))} className="wb-control">
+              {[25, 50, 100].map(s => <option key={s} value={s}>Top {s}</option>)}
+            </select>
+            {!observationOnly && <button type="button" onClick={handleReset} title="Reset statement statistics"
+              className="wb-control wb-caution sm:ml-auto">Reset statistics</button>}
           </div>
-        </div>
 
-        {/* Query Grid */}
-        {isConnected && (
-          <div role="status" className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-slate-600 dark:text-slate-300">
-            {refreshFailed && <strong className="text-amber-800 dark:text-amber-300">{lastSuccess ? "Stale query statistics" : "Query statistics unavailable"}</strong>}
-            {lastSuccess && <span>Last successful query refresh <time dateTime={lastSuccess.toISOString()}>{lastSuccess.toLocaleTimeString()}</time></span>}
+          {isConnected && <div className="wb-muted mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs">
+            <span>Showing <strong>{filteredMetrics.length}</strong> of {totalCount} queries</span>
+            <span><span className="wb-mono">{Number(totalDbTime.toFixed(0)).toLocaleString()}</span> ms total time in sample</span>
+          </div>}
+        </section>
+
+        {isConnected && (refreshFailed || loading || notice || trackingMessage) && (
+          <div role="status" className="wb-muted flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
+            {refreshFailed && <strong className="wb-caution">{lastSuccess ? "Stale query statistics" : "Query statistics unavailable"}</strong>}
             {loading && <span>Refreshing query statistics…</span>}
             {notice && <span>{notice}</span>}
             {trackingMessage && <span>{trackingMessage}</span>}
@@ -310,6 +255,14 @@ export default function DashboardPage() {
             }
           }}
         />
+        {isConnected && metrics.length > 0 && (
+          <details className="wb-disclosure" onToggle={event => setShowBreakdown(event.currentTarget.open)}>
+            <summary className="wb-chart-summary cursor-pointer text-sm font-semibold">
+              Workload breakdown <ChevronDown className="wb-muted size-4" aria-hidden="true" />
+            </summary>
+            {showBreakdown && <div className="mt-3"><ChartsRow metrics={metrics} /></div>}
+          </details>
+        )}
       </div>
 
       {inspectorId && !inspectorQuery && (

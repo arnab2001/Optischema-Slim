@@ -14,8 +14,8 @@ export default function TrackedQueriesPage() {
 
   return (
     <AppShell>
-      <div className="space-y-4">
-        <Link to="/dashboard#query-explorer" className="inline-flex items-center gap-2 text-sm text-blue-700 underline dark:text-blue-300">
+      <div className="wb-page wb-report-page space-y-4">
+        <Link to="/dashboard#query-explorer" className="wb-link inline-flex items-center gap-2 text-sm">
           <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Find queries in Monitor
         </Link>
         {target ? (
@@ -23,7 +23,7 @@ export default function TrackedQueriesPage() {
             requestedId={state?.target === target ? state.trackId : undefined}/>
         ) : (
           <>
-            <h1 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Tracked queries</h1>
+            <h1 className="wb-title">Tracked queries</h1>
             <p role="status" className="text-sm text-slate-600 dark:text-slate-300">
               {notice || (isConnected ? "Checking the database connection…" : (
                 <><Link className="underline" to="/">Connect a database</Link> to track queries.</>

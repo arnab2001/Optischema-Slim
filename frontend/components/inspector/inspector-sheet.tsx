@@ -310,68 +310,33 @@ export function InspectorSheet({ query, isOpen, onClose, shareUrl, onCloseFocus 
             <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm" />
             <Dialog.Content aria-describedby={undefined}
                 onCloseAutoFocus={event => { event.preventDefault(); onCloseFocus(); }}
-                className={`fixed right-0 top-0 z-50 h-full w-full max-w-2xl shadow-2xl ${isDark ? "bg-slate-900" : "bg-white"}`}>
-                {/* Header */}
-                <div className={`h-16 flex items-center justify-between px-6 border-b ${isDark ? "border-slate-800" : "border-slate-200"
-                    }`}>
-                    <div className="flex items-center gap-4">
-                        <div className="flex flex-col">
-                            <Dialog.Title className={`text-[10px] uppercase font-bold tracking-[0.2em] ${isDark ? "text-slate-500" : "text-slate-400"}`}>Query Inspector</Dialog.Title>
-                            <span className={`font-mono text-xl font-black ${isDark ? "text-white" : "text-slate-900"}`}>
-                                QID:{query.queryid.substring(0, 12).toUpperCase()}
-                            </span>
-                        </div>
-                        <button
-                            onClick={() => copyToClipboard(query.queryid, "ID")}
-                            className={`p-1.5 rounded hover:bg-opacity-10 transition-colors ${isDark ? "text-slate-400 hover:bg-white" : "text-slate-500 hover:bg-black"
-                                }`}
-                            title="Copy Query ID"
-                        >
-                            <Copy className="w-3.5 h-3.5" />
-                        </button>
+                className={`workbench fixed right-0 top-0 z-50 flex h-dvh w-full max-w-2xl flex-col shadow-2xl ${isDark ? "dark" : ""}`}>
+                <div className="wb-rule flex shrink-0 items-center justify-between gap-2 border-b bg-[var(--wb-surface)] p-3 sm:px-5 sm:py-4">
+                    <div className="min-w-0">
+                        <Dialog.Title className="text-lg font-semibold tracking-tight">Query Inspector</Dialog.Title>
+                        <p className="wb-muted wb-mono truncate text-xs">{query.queryid}</p>
                     </div>
-                    <div className="flex items-center gap-2">
-                        {shareUrl && <button
-                            onClick={() => copyToClipboard(shareUrl, "Link")}
-                            className={`p-2 rounded-lg hover:bg-opacity-10 transition-colors ${isDark ? "text-slate-400 hover:bg-white" : "text-slate-500 hover:bg-black"
-                                }`}
-                            title="Copy link"
-                        >
-                            <ExternalLink className="w-5 h-5" />
+                    <div className="flex shrink-0 items-center gap-1.5">
+                        <button type="button" onClick={() => copyToClipboard(query.queryid, "ID")} className="wb-icon-control" title="Copy Query ID">
+                            <Copy className="size-4" aria-hidden="true" />
+                        </button>
+                        {shareUrl && <button type="button" onClick={() => copyToClipboard(shareUrl, "Link")} className="wb-icon-control" title="Copy link">
+                            <ExternalLink className="size-4" aria-hidden="true" />
                         </button>}
-                        <button
-                            onClick={onClose}
-                            aria-label="Close query inspector"
-                            className={`p-2 rounded-lg ${isDark ? "text-slate-400 hover:bg-slate-800" : "text-slate-500 hover:bg-slate-100"
-                                }`}
-                        >
-                            <X className="w-5 h-5" />
+                        <button type="button" onClick={onClose} className="wb-icon-control" aria-label="Close query inspector">
+                            <X className="size-4" aria-hidden="true" />
                         </button>
                     </div>
                 </div>
-
-                {/* Tabs */}
-                <div className={`flex border-b ${isDark ? "border-slate-700" : "border-slate-200"}`}>
-                    {tabs.map((tab) => {
-                        const Icon = tab.icon;
-                        return (
-                            <button
-                                key={tab.id}
-                                onClick={() => setActiveTab(tab.id)}
-                                className={`flex items-center gap-2 px-6 py-3 text-sm font-medium border-b-2 transition-colors ${activeTab === tab.id
-                                    ? `border-blue-500 ${isDark ? "text-white" : "text-blue-600"}`
-                                    : `border-transparent ${isDark ? "text-slate-500 hover:text-slate-300" : "text-slate-500 hover:text-slate-700"}`
-                                    }`}
-                            >
-                                <Icon className="w-4 h-4" />
-                                {tab.label}
-                            </button>
-                        );
-                    })}
+                <div className="wb-rule flex shrink-0 gap-2 border-b bg-[var(--wb-surface)] px-3 py-2 sm:px-5">
+                    {tabs.map(({id, label, icon: Icon}) => (
+                        <button key={id} type="button" aria-pressed={activeTab === id} onClick={() => setActiveTab(id)} className="wb-control">
+                            <Icon className="size-4" aria-hidden="true" />{label}
+                        </button>
+                    ))}
                 </div>
 
-                {/* Content */}
-                <div className="flex-1 overflow-auto p-6" style={{ height: "calc(100% - 112px)" }}>
+                <div className="min-h-0 flex-1 overflow-auto p-3 sm:p-5">
                     {activeTab === "sql" && (
                         <div className="space-y-4">
                             {/* SQL Block */}
