@@ -26,3 +26,14 @@ def test_invalid_change_window():
     from pydantic import ValidationError
     with pytest.raises(ValidationError):
         Change(reference="migration", deployed=100, before_start=1, before_end=101, after_start=102, after_end=104)
+
+@pytest.mark.parametrize("before,after,status,pct", [(120,45,"Improvement",-62.5), (45,120,"Regression",166.67), (45,45,"No observed change",0), (0,45,"Regression",None)])
+def test_observed_change(before, after, status, pct):
+    from services.outcomes import compare
+    def rows(t, ms):
+        return [dict(at=t+i, calls=c, execution_ms=c*ms, epoch="epoch", member="member", reason=None)
+                for i,c in [(0,0),(1,1),(2,10)]]
+    result = compare(rows(0,before), rows(4,after), (0,2), (4,6), 1)
+    assert result["status"] == status
+    assert result["difference_ms"] == after-before
+    assert (round(result["difference_pct"], 2) if result["difference_pct"] is not None else None) == pct

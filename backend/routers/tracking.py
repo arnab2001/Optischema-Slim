@@ -86,3 +86,25 @@ async def save_change(track_id: int, change: Change):
             ON CONFLICT(track_id) DO UPDATE SET payload=excluded.payload""", (track_id, change.model_dump_json()))
         await db.commit()
     return change
+
+
+@router.get("/{track_id}/report")
+async def report(track_id: int):
+    from services.collector import interval
+    from services.outcomes import compare
+    identity = await active_track(track_id)
+    change = await get_change(track_id)
+    if not change:
+        raise HTTPException(409, "Save the deployment and comparison windows to see a result.")
+    windows = [(change["before_start"], change["before_end"]), (change["after_start"], change["after_end"])]
+    samples = []
+    async with aiosqlite.connect(storage.DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        await db.execute("BEGIN")
+        for start, end in windows:
+            rows = await (await db.execute("""SELECT * FROM query_samples
+                WHERE track_id=? AND at BETWEEN ? AND ? ORDER BY at LIMIT 10001""", (track_id, start, end))).fetchall()
+            if len(rows) > 10000:
+                raise HTTPException(422, "Choose shorter windows, up to 10,000 samples per window.")
+            samples.append(rows)
+    return {**compare(*samples, *windows, interval()), "track": identity, "change": change}
