@@ -45,14 +45,6 @@ docker-down: ## Stop Docker services
 logs: ## Show Docker logs
 	docker compose logs -f
 
-seed-sandbox: ## Seed the sandbox database (requires Docker PG running)
-	@echo "🌱 Seeding sandbox database..."
-	DATABASE_URL="postgresql://optischema:optischema_pass@localhost:5433/optischema_sandbox" ./backend/venv/bin/python scripts/seed/seed_data.py
-
-load-gen: ## Run the load generator locally
-	@echo "📈 Starting load generator..."
-	DATABASE_URL="postgresql://optischema:optischema_pass@localhost:5433/optischema_sandbox" ./backend/venv/bin/python scripts/load/generate_load.py
-
 clean: ## Clean up artifacts and caches
 	@echo "🧹 Cleaning up..."
 	find . -type d -name "__pycache__" -exec rm -rf {} +

@@ -1,6 +1,10 @@
 """Collect one bounded snapshot of tracked statements from the active target."""
 import asyncio
-import fcntl
+try:
+    import fcntl
+except ImportError:  # Windows
+    fcntl = None
+    import msvcrt
 from contextlib import contextmanager
 from pathlib import Path
 import json
@@ -20,13 +24,22 @@ logger = logging.getLogger(__name__)
 RETENTION_SECONDS = 14 * 24 * 3600
 
 
+def _lock_exclusive(handle):
+    """Hold an exclusive, non-blocking lock on the open file for the life of the handle."""
+    if fcntl is not None:
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    else:
+        handle.seek(0)
+        msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+
+
 @contextmanager
 def collector_ownership():
     history = Path(storage.DB_PATH).resolve()
     with history.with_name(history.name + ".collector.lock").open("a") as lock:
         try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
+            _lock_exclusive(lock)
+        except OSError:  # BlockingIOError on POSIX, PermissionError from msvcrt
             raise RuntimeError("Another OptiSchema process owns this history database. Stop it or use a different DATABASE_PATH.") from None
         yield
 

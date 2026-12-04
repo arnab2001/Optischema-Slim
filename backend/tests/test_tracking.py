@@ -173,3 +173,59 @@ def test_browser_writes_from_other_sites_are_refused(site, origin, status):
     headers = {"sec-fetch-site": site, **({"origin": origin} if origin else {})}
     response = TestClient(app).post("/api/does-not-exist", headers=headers)
     assert (response.status_code == 403) is (status == 403)
+
+
+@pytest.mark.asyncio
+async def test_fresh_samples_are_not_stale_when_the_app_clock_runs_ahead(monkeypatch):
+    """Samples carry the database clock; an app clock 120 s ahead must not make them look stale."""
+    import time
+    from routers import tracking
+    db_now = time.time() - 120
+    rows = [dict(at=db_now - 40, calls=10, execution_ms=100.0, epoch='["r", 0, null, null]', member="m", reason=None, cadence_seconds=30),
+            dict(at=db_now - 10, calls=20, execution_ms=200.0, epoch='["r", 0, null, null]', member="m", reason=None, cadence_seconds=30)]
+
+    async def fake_track(_):
+        return {"generation": 0}
+
+    async def fake_samples(*_args, **_kwargs):
+        return rows
+
+    async def fake_now():
+        return db_now
+
+    monkeypatch.setattr(tracking, "active_track", fake_track)
+    monkeypatch.setattr(tracking, "recent_samples", fake_samples)
+    monkeypatch.setattr(tracking, "database_now", fake_now)
+    assert (await tracking.tracking_status(1))["state"] == "Ready"
+
+
+def test_collector_imports_without_fcntl(monkeypatch):
+    """Windows has no fcntl; the collector must still import and use msvcrt for its lock."""
+    import builtins, importlib, sys, types
+    real_import = builtins.__import__
+
+    def no_fcntl(name, *args, **kwargs):
+        if name == "fcntl":
+            raise ImportError("no fcntl")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setitem(sys.modules, "msvcrt", types.SimpleNamespace(LK_NBLCK=2, locking=lambda *a: None))
+    monkeypatch.delitem(sys.modules, "services.collector", raising=False)
+    monkeypatch.setattr(builtins, "__import__", no_fcntl)
+    collector = importlib.import_module("services.collector")
+    assert collector.fcntl is None
+    monkeypatch.setattr(builtins, "__import__", real_import)
+    monkeypatch.delitem(sys.modules, "services.collector", raising=False)
+
+
+@pytest.mark.asyncio
+async def test_startup_removes_the_legacy_plaintext_connection(tmp_path, monkeypatch):
+    import aiosqlite
+    monkeypatch.setattr(storage, "DB_PATH", str(tmp_path / "history.sqlite"))
+    await storage.init_db()
+    async with aiosqlite.connect(storage.DB_PATH) as db:
+        await db.execute("INSERT INTO settings(key, value) VALUES('active_connection', 'postgresql://u:secret@h/db')")
+        await db.commit()
+    await storage.init_db()
+    async with aiosqlite.connect(storage.DB_PATH) as db:
+        assert await (await db.execute("SELECT count(*) FROM settings WHERE key='active_connection'")).fetchone() == (0,)
