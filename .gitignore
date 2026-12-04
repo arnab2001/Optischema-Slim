@@ -43,15 +43,8 @@ MANIFEST
 !LICENSE
 !CODE_OF_CONDUCT.md
 !CONTRIBUTING.md
-.env.local.example
-*.local.example
-
-# Documentation (keep only key top-level files)
-*.md
-!README.md
-!LICENSE
-!CODE_OF_CONDUCT.md
-!CONTRIBUTING.md
+!docs/product/
+!docs/product/*.md
 .env.prod
 .env.production
 .env.staging
