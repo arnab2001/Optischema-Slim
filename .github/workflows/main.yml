@@ -37,7 +37,6 @@ jobs:
       - name: Build landing page (Vite)
         env:
           VITE_BASE: "/Optischema-Slim/"
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
           cd frontend
           npm run build
@@ -45,9 +44,10 @@ jobs:
       - name: Promote landing page to root
         run: |
           cd frontend/dist
-          if [ -f "landing/index.html" ]; then
-            cp landing/index.html index.html
-          fi
+          # Vite writes the landing entry to landing.html. The workbench app needs its
+          # backend, so the static site serves the landing page at the root.
+          test -f landing.html
+          cp landing.html index.html
           cp index.html 404.html
 
       - name: Setup Pages
