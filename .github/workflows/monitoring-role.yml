@@ -1,0 +1,42 @@
+name: Monitoring role
+
+# Runs scripts/monitoring-role.sql against a disposable PostgreSQL and checks that
+# the role passes OptiSchema's readiness checks but cannot change data, schema or
+# statistics. PostgreSQL 14 is the oldest version tracking supports.
+on:
+  pull_request:
+    paths:
+      - scripts/monitoring-role.sql
+      - scripts/test-monitoring-role.sh
+      - backend/services/extension_service.py
+      - backend/services/metric_service.py
+      - backend/routers/connection.py
+      - .github/workflows/monitoring-role.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  role:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        postgres:
+          - "postgres:14"
+          - "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - name: Install backend dependencies
+        run: pip install -r backend/requirements.txt
+      - name: Test the role
+        env:
+          PG_IMAGE: ${{ matrix.postgres }}
+          PYTHON: python
+        run: scripts/test-monitoring-role.sh

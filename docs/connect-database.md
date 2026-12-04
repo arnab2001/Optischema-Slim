@@ -55,7 +55,7 @@ kubectl get secret -n NAMESPACE CLUSTER-app -o jsonpath='{.data.username}' | bas
 kubectl get secret -n NAMESPACE CLUSTER-app -o jsonpath='{.data.password}' | base64 -d; echo
 ```
 
-The application user usually sees only its own statements. Ask a cluster administrator to grant it `pg_read_all_stats`, or create a [monitoring role](#permissions).
+The application user usually sees only its own statements. Ask a cluster administrator to run the [monitoring role script](#permissions), or to grant the application user `pg_read_all_stats`.
 
 A port-forward stops when your laptop sleeps or the pod restarts, and OptiSchema collects samples only while it can reach the database. For a multi-day comparison, [run OptiSchema inside the cluster](../deploy/kubernetes/README.md) and connect it to `CLUSTER-rw.NAMESPACE.svc` directly.
 
@@ -92,7 +92,22 @@ The readiness checklist shows the exact command for your server and an **Enable*
 
 ## Permissions
 
-Use a dedicated role instead of an application or superuser login. Run this as an administrator, replacing the name, password and database:
+Use a dedicated role instead of an application or superuser login. [scripts/monitoring-role.sql](../scripts/monitoring-role.sql) creates one. Run it as an administrator, connected to the database you want to watch:
+
+```sh
+psql "postgresql://ADMIN@HOST:5432/app_db" -v password='a-strong-password' -f scripts/monitoring-role.sql
+```
+
+It creates `optischema_monitor` (change it with `-v role=NAME`), grants `pg_monitor`, `CONNECT` on the database and `EXECUTE` on `pg_control_system()`, and creates `pg_stat_statements` in the database. Running it again updates the password and keeps the grants. If your managed service refuses the `pg_control_system()` grant, the script stops there; see [Managed services](#managed-services). Two options are off by default:
+
+| Option | Effect |
+|---|---|
+| `-v hypopg=on` | Creates the `hypopg` extension so suggested indexes can be tested. HypoPG must be installed on the server. |
+| `-v explain_schema=public` | Grants `SELECT` on every table in that schema, so `EXPLAIN` and index suggestions work. The role can then read that schema's data. |
+
+`pg_monitor` includes `pg_read_all_stats`, so OptiSchema sees every role's statements. The role cannot change data or schema, and cannot reset statistics. CI checks this on PostgreSQL 14 and 18: as the role, `CREATE TABLE`, `CREATE INDEX`, `INSERT` and `pg_stat_statements_reset()` all fail with a permission error.
+
+To run the same grants by hand:
 
 ```sql
 CREATE ROLE optischema_monitor LOGIN PASSWORD 'change-me';
@@ -101,13 +116,24 @@ GRANT CONNECT ON DATABASE app_db TO optischema_monitor;
 GRANT EXECUTE ON FUNCTION pg_catalog.pg_control_system() TO optischema_monitor;
 ```
 
-`pg_monitor` includes `pg_read_all_stats`, so OptiSchema sees every role's statements. The role cannot change data or schema. On PostgreSQL 14 and earlier, also revoke the default right to create objects in `public`:
+On PostgreSQL 14 and earlier, every role can create objects in the `public` schema. The script prints a warning in that case. To remove the right:
 
 ```sql
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 ```
 
 Check this first: applications that create tables in `public` with their own roles rely on that default.
+
+### What you should see
+
+Connected as this role, **Check what this database exposes** shows:
+
+| Row | State |
+|---|---|
+| Statement statistics (required) | Reading `pg_stat_statements` |
+| Hidden by permissions | Not shown, because the role reads every role's statements |
+| Database identity (for tracking) | Not shown, because identity is verified |
+| Index simulation (optional) | Can test an index with `hypopg` if you used `-v hypopg=on`. Otherwise suggested indexes are shown as not tested. |
 
 ### What each permission unlocks
 
