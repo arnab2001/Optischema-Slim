@@ -6,7 +6,7 @@ Handles database connection management.
 import logging
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
-from typing import Optional, Dict, Any
+from typing import Literal, Optional, Dict, Any
 
 from config import settings
 from connection_manager import connection_manager, running_in_container
@@ -41,6 +41,8 @@ class SaveConnectionRequest(BaseModel):
     username: str
     password: str
     ssl: bool = False
+    sslmode: Optional[Literal["disable", "allow", "prefer", "require", "verify-ca", "verify-full"]] = None
+    sslrootcert: Optional[str] = Field(default=None, max_length=1024)
 
 @router.post("/connect", response_model=ConnectionResponse)
 async def connect_database(request: ConnectionRequest):
@@ -149,6 +151,14 @@ async def save_current_connection(request: SaveConnectionRequest):
             detail="Password is required to save connection. Please provide the password or ensure you're connected to the database."
         )
     
+    # Saving the current connection keeps its certificate verification settings.
+    sslmode, sslrootcert = request.sslmode, request.sslrootcert
+    config = connection_manager.get_connection_config() or {}
+    if sslmode is None and config.get("connection_string") and all(
+            str(config.get(key)) == str(getattr(request, key)) for key in ("host", "port", "database", "username")):
+        current = connection_manager._parse_connection_string(config["connection_string"])
+        sslmode, sslrootcert = current.get("sslmode"), current.get("sslrootcert")
+
     try:
         connection_id = await save_connection(
             name=request.name,
@@ -157,7 +167,9 @@ async def save_current_connection(request: SaveConnectionRequest):
             database=request.database,
             username=request.username,
             password=password,
-            ssl=request.ssl
+            ssl=request.ssl,
+            sslmode=sslmode,
+            sslrootcert=sslrootcert,
         )
         return {
             "success": True,
@@ -219,8 +231,16 @@ async def switch_to_saved_connection(connection_id: int):
     needs_ssl = connection.get("ssl", False) or is_rds_host
     
     conn_string = f"postgresql://{user}:{password}@{connection['host']}:{connection['port']}/{db}"
-    if needs_ssl:
-        conn_string += "?sslmode=require"
+    params = {}
+    if connection.get("sslmode"):
+        params["sslmode"] = connection["sslmode"]
+    elif needs_ssl:
+        params["sslmode"] = "require"
+    if connection.get("sslrootcert"):
+        params["sslrootcert"] = connection["sslrootcert"]
+    if params:
+        from urllib.parse import urlencode
+        conn_string += "?" + urlencode(params)
     
     # Connect using the connection string
     success, error_message = await connection_manager.connect(conn_string, prefer_workload=True)

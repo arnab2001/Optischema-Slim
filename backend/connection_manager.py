@@ -25,6 +25,54 @@ def with_database(connection_string: str, database: str) -> str:
     return urlunsplit(urlsplit(connection_string)._replace(path="/" + quote(database, safe="")))
 
 
+# OpenSSL verification codes (X509_V_ERR_*) that mean the issuer is not trusted.
+UNTRUSTED_ISSUER_CODES = {2, 18, 19, 20, 21}
+EXPIRED_CODE = 10
+NAME_MISMATCH_CODES = {62, 64}
+
+
+def describe_connection_error(error: BaseException, connection_string: str) -> str:
+    """A plain message for a failed connection, naming the setting to check."""
+    url = urlparse(connection_string)
+    params = parse_qs(url.query)
+    host = (params.get("host") or [url.hostname or ""])[-1]
+    rootcert = (params.get("sslrootcert") or [None])[-1]
+    if isinstance(error, asyncpg.InvalidPasswordError):
+        return "PostgreSQL rejected the credentials. Check the user and password."
+    if isinstance(error, asyncpg.InvalidCatalogNameError):
+        return "The database does not exist on that server. Check its name."
+    if isinstance(error, ssl.SSLCertVerificationError):
+        code = getattr(error, "verify_code", None)
+        if code in NAME_MISMATCH_CODES:
+            return (f"The server certificate is not valid for {host}. Connect with a host name the "
+                    "certificate lists, or use sslmode=verify-ca to check only who signed it.")
+        if code in UNTRUSTED_ISSUER_CODES:
+            where = f" ({rootcert})" if rootcert else ""
+            return (f"The server certificate is not signed by a certificate authority in sslrootcert{where}. "
+                    "Use your provider's CA bundle, for example the Amazon RDS bundle for your region.")
+        if code == EXPIRED_CODE:
+            return "The server certificate has expired. Ask the database administrator to renew it."
+        detail = getattr(error, "verify_message", None) or "verification failed"
+        return f"The server certificate could not be verified: {detail}"
+    if isinstance(error, ssl.SSLError):
+        return "TLS negotiation failed. Check the server certificate and connection TLS settings."
+    if isinstance(error, asyncpg.exceptions.ClientConfigurationError) and "root certificate" in str(error):
+        return ("sslmode=verify-full and verify-ca need sslrootcert set to the file with the certificate "
+                "authority that signed the server certificate.")
+    if isinstance(error, (FileNotFoundError, PermissionError)) and rootcert:
+        return f"The certificate authority file in sslrootcert cannot be read: {rootcert}"
+    if isinstance(error, socket.gaierror):
+        return "The OptiSchema server could not resolve that hostname. Check the host and DNS."
+    if isinstance(error, TimeoutError):
+        return "The connection timed out. Check the port, firewall and network route from OptiSchema."
+    if isinstance(error, OSError):
+        if running_in_container() and (url.hostname or "") in LOOPBACK_HOSTS:
+            return ("OptiSchema runs in a container, so localhost is the container itself. "
+                    "Use host.docker.internal to reach a database on your machine.")
+        return "The OptiSchema server could not reach PostgreSQL. Check the host, port and network route."
+    return "Connection failed. Check the host, port, credentials and TLS settings."
+
+
 def running_in_container() -> bool:
     """True when OptiSchema itself runs in a container, where localhost is the container."""
     return os.path.exists("/.dockerenv") or os.path.exists("/run/.containerenv")
@@ -214,25 +262,7 @@ class ConnectionManager:
         except Exception as e:
             if pool is not None:
                 pool.terminate()
-            if isinstance(e, asyncpg.InvalidPasswordError):
-                error_msg = "PostgreSQL rejected the credentials. Check the user and password."
-            elif isinstance(e, asyncpg.InvalidCatalogNameError):
-                error_msg = "The database does not exist on that server. Check its name."
-            elif isinstance(e, ssl.SSLError):
-                error_msg = "TLS negotiation failed. Check the server certificate and connection TLS settings."
-            elif isinstance(e, socket.gaierror):
-                error_msg = "The OptiSchema server could not resolve that hostname. Check the host and DNS."
-            elif isinstance(e, TimeoutError):
-                error_msg = "The connection timed out. Check the port, firewall and network route from OptiSchema."
-            elif isinstance(e, OSError):
-                host = urlparse(connection_string).hostname or ""
-                if running_in_container() and host in LOOPBACK_HOSTS:
-                    error_msg = ("OptiSchema runs in a container, so localhost is the container itself. "
-                                 "Use host.docker.internal to reach a database on your machine.")
-                else:
-                    error_msg = "The OptiSchema server could not reach PostgreSQL. Check the host, port and network route."
-            else:
-                error_msg = "Connection failed. Check the host, port, credentials and TLS settings."
+            error_msg = describe_connection_error(e, connection_string)
             logger.error("Failed to connect to database (%s)", type(e).__name__)
             return False, error_msg
 
@@ -317,8 +347,11 @@ class ConnectionManager:
                     if query_params.get(key):
                         config[key] = query_params[key][-1]
                 if 'sslmode' in query_params:
-                    sslmode = query_params['sslmode'][0].lower()
-                    config['ssl'] = sslmode in ('require', 'prefer', 'allow')
+                    sslmode = query_params['sslmode'][-1].lower()
+                    config['sslmode'] = sslmode
+                    config['ssl'] = sslmode in ('allow', 'prefer', 'require', 'verify-ca', 'verify-full')
+                if query_params.get('sslrootcert'):
+                    config['sslrootcert'] = query_params['sslrootcert'][-1]
             
         except Exception as e:
             logger.warning("Could not parse connection settings")

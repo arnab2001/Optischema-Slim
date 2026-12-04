@@ -94,6 +94,12 @@ async def init_db():
                 last_used_at TIMESTAMP
             )
         """)
+        # Certificate verification settings, so a saved verify-full connection is not
+        # reopened with a weaker sslmode.
+        saved_columns = {column[1] for column in await (await db.execute("PRAGMA table_info(saved_connections)")).fetchall()}
+        for column in ("sslmode", "sslrootcert"):
+            if column not in saved_columns:
+                await db.execute(f"ALTER TABLE saved_connections ADD COLUMN {column} TEXT")
         # Add unique constraint on connection credentials (host, port, database, username)
         # This prevents duplicate connections while allowing same DB with different users
         await db.execute("""
@@ -310,7 +316,8 @@ class DuplicateConnectionError(Exception):
         self.existing_id = existing_id
         super().__init__(f"A connection with these credentials already exists: '{existing_name}'")
 
-async def save_connection(name: str, host: str, port: str, database: str, username: str, password: str, ssl: bool = False) -> int:
+async def save_connection(name: str, host: str, port: str, database: str, username: str, password: str, ssl: bool = False,
+                          sslmode: Optional[str] = None, sslrootcert: Optional[str] = None) -> int:
     """Save a connection with encrypted password. Returns connection ID.
     
     Raises:
@@ -325,16 +332,18 @@ async def save_connection(name: str, host: str, port: str, database: str, userna
     encrypted_password = await encrypt_password(password)
     async with aiosqlite.connect(DB_PATH) as db:
         cursor = await db.execute("""
-            INSERT INTO saved_connections (name, host, port, database, username, password_encrypted, ssl)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO saved_connections (name, host, port, database, username, password_encrypted, ssl, sslmode, sslrootcert)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(name) DO UPDATE SET
                 host = excluded.host,
                 port = excluded.port,
                 database = excluded.database,
                 username = excluded.username,
                 password_encrypted = excluded.password_encrypted,
-                ssl = excluded.ssl
-        """, (name, host, port, database, username, encrypted_password, ssl))
+                ssl = excluded.ssl,
+                sslmode = excluded.sslmode,
+                sslrootcert = excluded.sslrootcert
+        """, (name, host, port, database, username, encrypted_password, ssl, sslmode, sslrootcert))
         await db.commit()
         return cursor.lastrowid
 
@@ -368,7 +377,7 @@ async def get_connection_with_password(connection_id: int) -> Optional[Dict[str,
     async with aiosqlite.connect(DB_PATH) as db:
         db.row_factory = aiosqlite.Row
         async with db.execute("""
-            SELECT id, name, host, port, database, username, password_encrypted, ssl
+            SELECT id, name, host, port, database, username, password_encrypted, ssl, sslmode, sslrootcert
             FROM saved_connections
             WHERE id = ?
         """, (connection_id,)) as cursor:
@@ -390,7 +399,9 @@ async def get_connection_with_password(connection_id: int) -> Optional[Dict[str,
                 "database": row["database"],
                 "username": row["username"],
                 "password": password,
-                "ssl": bool(row["ssl"])
+                "ssl": bool(row["ssl"]),
+                "sslmode": row["sslmode"],
+                "sslrootcert": row["sslrootcert"],
             }
 
 async def delete_saved_connection(connection_id: int):
