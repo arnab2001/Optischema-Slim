@@ -3,6 +3,9 @@
 
 .PHONY: help dev dev-backend dev-frontend install docker-up docker-down clean logs
 
+# The pinned backend dependencies build on Python 3.11. Override with PYTHON=/path/to/python3.11.
+PYTHON ?= python3.11
+
 help: ## Show this help message
 	@echo "OptiSchema Slim - Local-First PostgreSQL Optimization"
 	@echo ""
@@ -11,7 +14,7 @@ help: ## Show this help message
 
 install: ## Install dependencies for Backend and Frontend
 	@echo "📦 Installing Backend dependencies..."
-	cd backend && python3 -m venv venv && ./venv/bin/pip install -r requirements.txt
+	cd backend && $(PYTHON) -m venv venv && ./venv/bin/pip install -r requirements.txt
 	@echo "📦 Installing Frontend dependencies..."
 	cd frontend && npm install
 	@echo "✅ Dependencies installed!"

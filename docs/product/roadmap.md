@@ -19,6 +19,18 @@ Success means a user can explain the change, its evidence, its measured effects,
 
 Grafana Cloud already advertises plans, waits, trace correlation, and AI tuning suggestions. pganalyze already provides workload-aware index advice. Product viability depends on a better workflow for a specific audience. [Grafana](https://grafana.com/products/cloud/database-observability/), [pganalyze](https://pganalyze.com/docs/index-advisor/getting-started).
 
+## Next milestones
+
+Decided on December 4, 2026, after v0.2.0 closed the first milestone. There are no known users yet, so feedback comes before the next large feature.
+
+| Milestone | Outcome | Starts when |
+|---|---|---|
+| M2: Make v0.2.0 easy to try and ask for feedback | Setup and connection guides, an accurate landing page, a feedback form, small known defects fixed. Tracked in [#19](https://github.com/arnab2001/Optischema-Slim/issues/19). | Now |
+| M3: Keep collecting without a laptop | A published image and Kubernetes manifests for one always-on instance next to any reachable PostgreSQL (in-cluster, CloudNativePG or RDS), a monitoring-role script and certificate verification. | After M2 |
+| M4: Post the measured verdict to the pull request | CI marks the deployment and comments the before/after verdict on the PR. | Only if at least three people outside the project ask for it in M2 feedback |
+
+Options kept for later, each started only on a concrete request: CloudNativePG writer/reader member separation, OTLP export of OptiSchema's own events, RDS IAM authentication and an ECS example. Accepting OTLP data is not planned, because existing collectors already send PostgreSQL query statistics to existing backends.
+
 ## How the product runs
 
 **Team mode** runs one OptiSchema service inside the customer's network. It collects bounded PostgreSQL statistics on a schedule and stores the history needed to compare changes. An engineer opens an investigation and requests AI help with the evidence, candidate changes, or experiments. The engineer reviews the proposed migration and deploys it through the team's existing process. OptiSchema uses the deployment marker to follow the outcome.
