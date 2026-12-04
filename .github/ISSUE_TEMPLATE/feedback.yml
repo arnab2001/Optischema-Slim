@@ -1,0 +1,61 @@
+name: Share feedback
+description: Tell us what worked, what got in the way, and what you need next.
+title: "Feedback: "
+labels: ["feedback"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for trying OptiSchema. It is built by one developer, and these answers decide what gets built next. Please leave out passwords, host names and query text you cannot share.
+  - type: dropdown
+    id: host
+    attributes:
+      label: Where does your PostgreSQL run?
+      multiple: true
+      options:
+        - Amazon RDS or Aurora
+        - Google Cloud SQL or AlloyDB
+        - Azure Database for PostgreSQL
+        - Supabase, Neon or another hosted service
+        - Kubernetes with CloudNativePG
+        - Kubernetes with another operator
+        - Virtual machines or bare metal
+        - Only on my laptop
+    validations:
+      required: true
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: Where would you run OptiSchema?
+      multiple: true
+      options:
+        - On my laptop when I need it
+        - Always on, inside our Kubernetes cluster
+        - Always on, as a container on a VM, ECS or similar
+        - I only tried the seeded demo
+    validations:
+      required: true
+  - type: dropdown
+    id: pr_verdict
+    attributes:
+      label: Would you use an automatic verdict on your pull request?
+      description: After a deployment, CI posts the measured before and after for the tracked query on the PR, for example "120 to 45 ms per call, 62% faster", or why it is inconclusive.
+      options:
+        - Yes, I would set this up
+        - Maybe, depending on setup effort
+        - No
+    validations:
+      required: true
+  - type: textarea
+    id: worked
+    attributes:
+      label: What worked?
+  - type: textarea
+    id: friction
+    attributes:
+      label: What got in the way?
+      description: Setup steps, confusing screens, missing permissions, wrong numbers.
+  - type: textarea
+    id: wish
+    attributes:
+      label: What would make OptiSchema worth using every week?
