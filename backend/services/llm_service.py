@@ -24,13 +24,6 @@ class LLMService:
         """
         provider = await LLMFactory.get_provider_async()
 
-        # Log prompt
-        try:
-            with open("last_llm_prompt_generic.txt", "w") as f:
-                f.write(prompt)
-        except:
-            pass
-
         result = await provider.complete(prompt)
 
         # Extract and save token usage if present
@@ -72,13 +65,6 @@ class LLMService:
             logger.info(f"Using Standard Prompt for model: {provider.model_name}")
             prompt = self._build_standard_prompt(query, pruned_schema, plan_context)
         
-        # Log prompt to file for debugging
-        try:
-            with open("last_llm_prompt.txt", "w") as f:
-                f.write(prompt)
-        except Exception as e:
-            logger.warning(f"Failed to log prompt: {e}")
-
         result = await provider.analyze(prompt)
 
         # Extract and save token usage if present
