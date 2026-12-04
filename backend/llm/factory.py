@@ -11,8 +11,7 @@ from storage import get_setting
 from .base import LLMProvider
 from .ollama_provider import OllamaProvider
 from .openai_provider import OpenAIProvider
-from .gemini_provider import GeminiProvider
-from .deepseek_provider import DeepSeekProvider
+from .openai_compatible import DeepSeekProvider, GeminiProvider
 
 logger = logging.getLogger(__name__)
 

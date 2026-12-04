@@ -68,10 +68,10 @@ async def test_llm_connection(data: SettingsModel):
             from llm.openai_provider import OpenAIProvider
             provider = OpenAIProvider(api_key=data.openai_api_key, model=data.openai_model)
         elif provider_name == "gemini":
-            from llm.gemini_provider import GeminiProvider
+            from llm.openai_compatible import GeminiProvider
             provider = GeminiProvider(api_key=data.gemini_api_key)
         elif provider_name == "deepseek":
-            from llm.deepseek_provider import DeepSeekProvider
+            from llm.openai_compatible import DeepSeekProvider
             provider = DeepSeekProvider(api_key=data.deepseek_api_key)
             
         if not provider:
