@@ -36,6 +36,7 @@ class HealthScanService:
         
         # 4. Merge
         report['health_score'] = score
+        report['visibility'] = vitals.get('visibility')
         report['issues'] = ai_report.get('issues', [])
         
         # 5. Persist & Enforce Retention
@@ -77,6 +78,7 @@ class HealthScanService:
                     SELECT queryid::text, query, {total_col}::float AS total_exec_time, calls, {mean_col}::float AS mean_exec_time, rows
                     FROM pg_stat_statements
                     WHERE dbid = (SELECT oid FROM pg_database WHERE datname = current_database())
+                      AND queryid IS NOT NULL  -- other roles' rows have no text to act on
                       AND query NOT ILIKE '%%pg_switch_wal%%'
                       AND query NOT ILIKE '%%pg_version%%'
                       AND query NOT ILIKE '%%pg_catalog.%%'
@@ -90,6 +92,9 @@ class HealthScanService:
                     LIMIT {limit};
                 """)
                 
+                from services.metric_service import measure_visibility
+                vitals['visibility'] = await measure_visibility(conn)
+
                 # 3. Bloat
                 vitals['bloat'] = await conn.fetch(f"""
                     SELECT schemaname, relname as table, n_live_tup as live_tuples, n_dead_tup as dead_tuples,
@@ -412,6 +417,10 @@ class HealthScanService:
             qty = dict(q)
             pct = (qty['total_exec_time'] / total_db_time) * 100
             q_summary.append(f"Query {qty['queryid']} ({qty['calls']} calls, {pct:.1f}% DB Load): {qty['query'][:200]}...")
+        gap = vitals.get('visibility') or {}
+        if gap.get('significant'):
+            q_summary.append(f"({gap['hidden_share']:.0%} of DB time comes from roles whose SQL this connection cannot read. "
+                             "It is reported separately; do not create findings about it.)")
 
         prompt = f"""
 ROLE: Senior Database Performance Architect.

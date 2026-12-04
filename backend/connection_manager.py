@@ -5,6 +5,7 @@ Handles the single active database connection.
 
 import asyncio
 import logging
+import os
 import socket
 import ssl
 import asyncpg
@@ -14,6 +15,13 @@ from urllib.parse import urlparse, parse_qs
 
 
 logger = logging.getLogger(__name__)
+
+LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
+
+
+def running_in_container() -> bool:
+    """True when OptiSchema itself runs in a container, where localhost is the container."""
+    return os.path.exists("/.dockerenv") or os.path.exists("/run/.containerenv")
 
 async def read_target_id(conn):
     """Identify the PostgreSQL cluster and database using catalog values."""
@@ -170,7 +178,12 @@ class ConnectionManager:
             elif isinstance(e, TimeoutError):
                 error_msg = "The connection timed out. Check the port, firewall and network route from OptiSchema."
             elif isinstance(e, OSError):
-                error_msg = "The OptiSchema server could not reach PostgreSQL. Check the host, port and network route."
+                host = urlparse(connection_string).hostname or ""
+                if running_in_container() and host in LOOPBACK_HOSTS:
+                    error_msg = ("OptiSchema runs in a container, so localhost is the container itself. "
+                                 "Use host.docker.internal to reach a database on your machine.")
+                else:
+                    error_msg = "The OptiSchema server could not reach PostgreSQL. Check the host, port and network route."
             else:
                 error_msg = "Connection failed. Check the host, port, credentials and TLS settings."
             logger.error("Failed to connect to database (%s)", type(e).__name__)

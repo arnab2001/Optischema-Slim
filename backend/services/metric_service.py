@@ -4,6 +4,7 @@ Fetches query metrics from pg_stat_statements.
 """
 
 import logging
+import asyncpg
 from typing import List, Dict, Any, Tuple, Optional
 from connection_manager import connection_manager
 
@@ -39,6 +40,77 @@ def tracking_preview(query):
             return f"{operation.name} · {tokens[index].text[:48]}"
     return operation.name
 
+
+
+# Below this share of database time, statements hidden from the connected role are
+# noise (typically the operator's own monitoring) and not worth a warning.
+HIDDEN_SHARE_WARN = 0.05
+# Suggest another database once it holds at least this share of the server's statement time
+# and more than the connected one: the usual cause is connecting to "postgres" by default.
+ELSEWHERE_SHARE_WARN = 0.25
+
+
+async def measure_visibility(conn) -> Optional[Dict[str, Any]]:
+    """What share of statement time the Monitor can actually list, and why the rest is missing.
+
+    pg_stat_statements is server-wide and, without pg_read_all_stats, still reports every
+    row's database, role and timings; only other roles' queryid and text are hidden. So both
+    blind spots can be measured exactly instead of warned about in the abstract:
+      - hidden: statements in this database run by roles we cannot read
+      - elsewhere: a busier database on the same server this role could connect to"""
+    try:
+        rows = await conn.fetch("""
+        SELECT d.datname AS database, r.rolname AS role, s.queryid IS NULL AS hidden,
+               sum(s.total_exec_time) AS ms,
+               bool_or(d.datallowconn AND has_database_privilege(d.oid, 'CONNECT')) AS can_connect
+        FROM pg_stat_statements s
+        LEFT JOIN pg_database d ON d.oid = s.dbid
+        LEFT JOIN pg_roles r ON r.oid = s.userid
+        GROUP BY 1, 2, 3
+        """)
+        current, role = await conn.fetchrow("SELECT current_database(), current_user")
+    except asyncpg.PostgresError:
+        return None  # pg_stat_statements missing or unreadable; the readiness check reports that.
+
+    server_ms = sum(row["ms"] or 0 for row in rows)
+    here = [row for row in rows if row["database"] == current]
+    here_ms = sum(row["ms"] or 0 for row in here)
+    hidden = {}
+    for row in here:
+        if row["hidden"]:
+            other = row["role"] or "unknown"
+            hidden[other] = hidden.get(other, 0) + (row["ms"] or 0)
+    hidden_ms = sum(hidden.values())
+    share = hidden_ms / here_ms if here_ms else 0.0
+
+    databases: Dict[str, Dict[str, Any]] = {}
+    for row in rows:
+        name = row["database"]
+        if not name or name == current or name.startswith("template"):
+            continue
+        entry = databases.setdefault(name, {"ms": 0.0, "visible_ms": 0.0, "can_connect": False})
+        entry["ms"] += row["ms"] or 0
+        entry["visible_ms"] += 0 if row["hidden"] else (row["ms"] or 0)
+        entry["can_connect"] |= bool(row["can_connect"])
+    elsewhere = None
+    if server_ms and databases:
+        name, busiest = max(databases.items(), key=lambda item: item[1]["ms"])
+        if busiest["can_connect"] and busiest["ms"] > here_ms and busiest["ms"] / server_ms >= ELSEWHERE_SHARE_WARN:
+            elsewhere = {
+                "database": name,
+                "share": round(busiest["ms"] / server_ms, 4),
+                "visible_share": round(busiest["visible_ms"] / busiest["ms"], 4),
+            }
+    return {
+        "database": current,
+        "role": role,
+        "grant_sql": f'GRANT pg_read_all_stats TO "{role}";' if share >= HIDDEN_SHARE_WARN else None,
+        "here_share": round(here_ms / server_ms, 4) if server_ms else 1.0,
+        "hidden_share": round(share, 4),
+        "hidden_roles": [role for role, _ in sorted(hidden.items(), key=lambda item: -item[1])],
+        "significant": share >= HIDDEN_SHARE_WARN,
+        "elsewhere": elsewhere,
+    }
 
 class MetricService:
     def _build_query_metrics_sql(self, include_system_queries: bool = False) -> tuple[str, str, str]:
@@ -145,7 +217,7 @@ class MetricService:
                 if not enabled:
                     return {**target, "metrics": [], "total_count": 0, "metrics_available": False, "notice": "Ask your DBA to enable pg_stat_statements in this database."}
                 
-                full_visibility = await conn.fetchval("SELECT pg_has_role(current_user, 'pg_read_all_stats', 'USAGE')")
+                visibility = await measure_visibility(conn)
                 # Build version-aware SQL
                 select_clause, where_clause, order_by_expr = self._build_query_metrics_sql(include_system_queries)
                 
@@ -169,10 +241,8 @@ class MetricService:
                     "total_count": total_count,
                     "metrics_available": True,
                     **target,
-                    "notice": " ".join(filter(None, (
-                        None if target["target"] else IDENTITY_NOTICE,
-                        None if full_visibility else "Showing visible statements. Ask your DBA for pg_read_all_stats to observe other roles.",
-                    ))) or None,
+                    "visibility": visibility,
+                    "notice": None if target["target"] else IDENTITY_NOTICE,
                 }
                 
         except Exception as e:

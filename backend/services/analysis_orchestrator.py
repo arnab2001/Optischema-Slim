@@ -129,6 +129,10 @@ class AnalysisOrchestrator:
             if simulation.get("verification_status") == "advisory":
                 result["verification_status"] = "advisory"
                 result["message"] = simulation.get("message")
+            elif simulation.get("can_simulate") is False:
+                # Nothing was tested, so nothing failed: the index is untested, not rejected.
+                result["verification_status"] = "unverified"
+                result["message"] = "Not tested: install hypopg on this server to check the index against the planner."
             else:
                 result["verification_status"] = "verified" if "improvement_percent" in simulation else "failed"
 
@@ -263,7 +267,7 @@ class AnalysisOrchestrator:
                 base_score = 70
         elif verification == "estimated":
             base_score = 60
-        elif verification == "advisory":
+        elif verification in ("advisory", "unverified"):
             base_score = 40
         else:
             base_score = 30

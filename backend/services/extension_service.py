@@ -4,6 +4,7 @@ import re
 import asyncpg
 from typing import Dict, Any, List, Optional
 from connection_manager import connection_manager
+from services.metric_service import measure_visibility
 
 logger = logging.getLogger(__name__)
 
@@ -129,6 +130,30 @@ class ExtensionService:
                 })
 
         return status_list
+
+    async def get_access_status(self) -> Optional[Dict[str, Any]]:
+        """What the connected role can see. Without pg_read_all_stats, statements run
+        by other roles appear as '<insufficient privilege>' in pg_stat_statements."""
+        pool = await connection_manager.get_pool()
+        if not pool:
+            return None
+        async with pool.acquire() as conn:
+            row = await conn.fetchrow("""
+                SELECT current_setting('server_version') AS server_version,
+                       current_database() AS database,
+                       current_user AS role,
+                       (SELECT rolsuper FROM pg_roles WHERE rolname = current_user)
+                         OR pg_has_role(current_user, 'pg_read_all_stats', 'member') AS reads_all_stats
+            """)
+            gap = await measure_visibility(conn)
+        return {
+            "hidden": gap,
+            "server_version": row["server_version"].split(" ")[0],
+            "database": row["database"],
+            "role": row["role"],
+            "reads_all_stats": bool(row["reads_all_stats"]),
+            "grant_sql": None if row["reads_all_stats"] else f'GRANT pg_read_all_stats TO "{row["role"]}";',
+        }
 
     async def enable_extension(self, name: str) -> Dict[str, Any]:
         """Attempt to enable a specific extension with smart error handling."""
