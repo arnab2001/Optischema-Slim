@@ -20,7 +20,7 @@ dev-backend: ## Run Backend locally (FastAPI)
 	@echo "🚀 Starting Backend on http://localhost:8080..."
 	cd backend && ./venv/bin/python -m uvicorn main:app --host 0.0.0.0 --port 8080 --reload
 
-dev-frontend: ## Run Frontend locally (Next.js)
+dev-frontend: ## Run Frontend locally (Vite, proxies /api to :8080)
 	@echo "🚀 Starting Frontend on http://localhost:5173..."
 	cd frontend && npm run dev
 
@@ -32,8 +32,7 @@ docker-up: ## Start services with Docker Compose
 	@echo "🐳 Starting Docker services..."
 	docker compose up -d --build
 	@echo "✅ Services started!"
-	@echo "📊 Dashboard: http://localhost:3000"
-	@echo "🔧 API: http://localhost:8080/docs"
+	@echo "📊 OptiSchema: http://localhost:8099"
 
 docker-down: ## Stop Docker services
 	@echo "🛑 Stopping Docker services..."
@@ -55,6 +54,4 @@ clean: ## Clean up artifacts and caches
 	@echo "🧹 Cleaning up..."
 	find . -type d -name "__pycache__" -exec rm -rf {} +
 	find . -type d -name ".pytest_cache" -exec rm -rf {} +
-	find . -type d -name ".next" -exec rm -rf {} +
-	rm -f backend/optischema.db
 	@echo "✅ Cleanup completed!"

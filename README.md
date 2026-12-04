@@ -27,45 +27,32 @@ OptiSchema Slim now ships as a **single ~390MB Docker image** containing both th
 
 ## Why OptiSchema Slim?
 
-*   **Privacy First**: Your schema and queries never leave localhost.
+*   **Self-hosted collection**: Query metrics and reports stay in your instance. Optional cloud AI analysis sends query and schema context to the configured provider.
 *   **Simulation Engine**: Verify index suggestions with HypoPG before touching production.
 *   **Model Agnostic**: Use Ollama (SQLCoder) locally, or bring your own OpenAI/Gemini/DeepSeek keys.
 *   **All-In-One**: Single container, single port (8080), built-in static UI serving.
 
-### 🚀 Quickstart Guide
+### Try the seeded demo
 
-**Option 1: The 10-Second Demo (Recommended)**
-Run an auto-configured environment with a "bad database" to see OptiSchema's analysis in action.
-```bash
-# Clone the repo
-git clone https://github.com/arnab2001/Optischema-Slim.git
-cd Optischema-Slim
+The [seeded demo quickstart](demo/query-outcome.md#seeded-demo-quickstart) runs a disposable PostgreSQL workload and opens a saved before/after index comparison. It needs Docker Compose and a checkout. Database credentials and AI keys are unnecessary.
 
-# Start the Demo
-docker compose -f docker-compose.demo.yml up --build
+### Connect your own PostgreSQL database
+
+Build the app from this checkout and start it on loopback:
+
+```sh
+docker build -t optischema-slim:alpha-candidate .
+docker run --rm -p 127.0.0.1:8080:8080 -v optischema-history:/app/data optischema-slim:alpha-candidate
 ```
-*   **URL**: `http://localhost:8452`
-*   **Scenario**: Pre-loaded with slow queries and missing indexes.
 
-**Option 2: Run with Your Database**
-Pull the official image and connect to your local Postgres.
-```bash
-# pulls ~390MB image
-docker pull arnab2001/optischema-slim:latest
+Open `http://127.0.0.1:8080` and enter a PostgreSQL address that the **container** can reach. On Docker Desktop, use `host.docker.internal` for PostgreSQL running on the host. Use a dedicated monitoring role for staging. The [staging guide](demo/query-outcome.md#restricted-staging-setup) covers database permissions, TLS and secret injection.
 
-# run on port 8080
-docker run -p 8080:8080 arnab2001/optischema-slim:latest
-```
-*   **URL**: `http://localhost:8080`
-*   **Setup**: Enter your `postgres://` connection string in the UI.
+The named volume keeps tracking history when the container stops. Query tracking requires preloaded `pg_stat_statements` 1.9 or later and access to the database identity. HypoPG is optional for index simulation. AI analysis is optional, and query tracking and reports work without it.
 
-## 🛠️ Development (Local Source Build)
+## Development
 
-```bash
-# Backend (FastAPI)
+```sh
 make dev-backend
-
-# Frontend (Next.js)
 make dev-frontend
 ```
 

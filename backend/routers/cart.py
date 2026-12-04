@@ -6,12 +6,13 @@ Manages a per-session optimization cart: add/remove items, apply all in a transa
 import logging
 import uuid
 from datetime import datetime
-from typing import Dict, List, Optional
+from typing import List, Optional
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel
 
+from config import settings
 from connection_manager import connection_manager
 
 logger = logging.getLogger(__name__)
@@ -37,30 +38,16 @@ class CartItem(BaseModel):
 
 class AddRequest(BaseModel):
     item: CartItem
-    tenant_id: Optional[str] = "default"
 
 
 class RemoveRequest(BaseModel):
     item_id: str
-    tenant_id: Optional[str] = "default"
-
-
-class ClearRequest(BaseModel):
-    tenant_id: Optional[str] = "default"
-
-
-class ApplyRequest(BaseModel):
-    tenant_id: Optional[str] = "default"
 
 
 # ---------------------------------------------------------------------------
-# In-memory storage: tenant_id -> list[CartItem dict]
+# In-memory cart for this OptiSchema instance
 # ---------------------------------------------------------------------------
-_carts: Dict[str, List[dict]] = {}
-
-
-def _get_cart(tenant_id: str) -> List[dict]:
-    return _carts.setdefault(tenant_id, [])
+_cart: List[dict] = []
 
 
 # ---------------------------------------------------------------------------
@@ -68,16 +55,16 @@ def _get_cart(tenant_id: str) -> List[dict]:
 # ---------------------------------------------------------------------------
 
 @router.get("")
-async def get_cart(tenant_id: str = "default"):
+async def get_cart():
     """Return current cart contents."""
-    items = _get_cart(tenant_id)
+    items = _cart
     return {"success": True, "items": items, "count": len(items)}
 
 
 @router.post("/add")
 async def add_to_cart(request: AddRequest):
     """Add an item to the cart. Duplicate SQL is rejected."""
-    cart = _get_cart(request.tenant_id)
+    cart = _cart
     item_dict = request.item.model_dump()
 
     # Assign a unique ID if not provided
@@ -96,28 +83,30 @@ async def add_to_cart(request: AddRequest):
 @router.post("/remove")
 async def remove_from_cart(request: RemoveRequest):
     """Remove an item from the cart by ID."""
-    cart = _get_cart(request.tenant_id)
+    cart = _cart
     before = len(cart)
-    _carts[request.tenant_id] = [i for i in cart if i["id"] != request.item_id]
-    removed = before - len(_carts[request.tenant_id])
-    return {"success": removed > 0, "removed": removed, "count": len(_carts[request.tenant_id])}
+    _cart[:] = [i for i in cart if i["id"] != request.item_id]
+    removed = before - len(_cart)
+    return {"success": removed > 0, "removed": removed, "count": len(_cart)}
 
 
 @router.post("/clear")
-async def clear_cart(request: ClearRequest):
+async def clear_cart():
     """Clear all items from the cart."""
-    _carts[request.tenant_id] = []
+    _cart.clear()
     return {"success": True, "count": 0}
 
 
 @router.post("/apply")
-async def apply_cart(request: ApplyRequest):
+async def apply_cart():
+    if settings.observation_only:
+        raise HTTPException(403, "Applying changes is disabled in observation-only mode.")
     """
     Apply all cart items in a single database transaction.
     CONCURRENTLY is stripped because it's not allowed inside a transaction block.
     If any statement fails, the entire transaction rolls back.
     """
-    cart = _get_cart(request.tenant_id)
+    cart = _cart
     if not cart:
         raise HTTPException(status_code=400, detail="Cart is empty")
 
@@ -144,7 +133,7 @@ async def apply_cart(request: ApplyRequest):
                         )
 
         # Clear the cart after successful apply
-        _carts[request.tenant_id] = []
+        _cart.clear()
         return {"success": True, "applied": len(results), "results": results}
 
     except HTTPException:
@@ -155,12 +144,12 @@ async def apply_cart(request: ApplyRequest):
 
 
 @router.get("/export")
-async def export_cart(tenant_id: str = "default"):
+async def export_cart():
     """
     Export cart items as a SQL migration script.
     Returns a downloadable .sql file with comments and CONCURRENTLY preserved.
     """
-    cart = _get_cart(tenant_id)
+    cart = _cart
     if not cart:
         raise HTTPException(status_code=400, detail="Cart is empty")
 

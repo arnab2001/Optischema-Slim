@@ -195,3 +195,9 @@ pgdata/
 # Sandbox data
 sandbox_data/ 
 video-demo/
+# Runtime and tool output that should never be committed
+backend/data/*.db-wal
+backend/data/*.db-shm
+backend/last_llm_prompt*.txt
+supabase/.temp/
+docs/shield-drafts/

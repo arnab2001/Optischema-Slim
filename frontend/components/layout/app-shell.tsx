@@ -1,41 +1,40 @@
 "use client";
 
-import { ReactNode } from "react";
+import { ReactNode, useEffect, useState } from "react";
+import { Toaster } from "sonner";
 import { Sidebar } from "./sidebar";
 import { TopBar } from "./top-bar";
+import { CommandPalette } from "./command-palette";
 import { useAppStore } from "@/store/appStore";
-import { Toaster } from "sonner";
 import { OptimizationCart } from "@/components/optimization-cart";
 
-interface AppShellProps {
-    children: ReactNode;
-}
-
-export function AppShell({ children }: AppShellProps) {
+export function AppShell({ children }: { children: ReactNode }) {
     const { isSidebarCollapsed, theme } = useAppStore();
 
+    const [compact, setCompact] = useState(() => window.matchMedia("(max-width: 899px)").matches);
+    useEffect(() => {
+        const media = window.matchMedia("(max-width: 899px)");
+        const sync = () => setCompact(media.matches);
+        media.addEventListener("change", sync);
+        return () => media.removeEventListener("change", sync);
+    }, []);
+
     return (
-        <div className={`min-h-screen ${theme === "dark" ? "dark bg-slate-900" : "bg-slate-50"}`}>
-            <Toaster position="top-right" richColors />
+        <div className={`workbench min-h-screen ${theme === "dark" ? "dark" : ""}`}>
+            <Toaster position="bottom-right" theme={theme} closeButton
+                toastOptions={{className: "!rounded-lg !border !border-[var(--wb-border)] !bg-[var(--wb-surface)] !text-[var(--wb-text)] !shadow-lg !text-[13px]"}} />
+            <CommandPalette />
 
-            <div className="flex h-screen overflow-hidden">
-                {/* Sidebar */}
-                <Sidebar />
-
-                {/* Main Content */}
-                <div className={`flex-1 flex flex-col transition-all duration-300 ${isSidebarCollapsed ? "ml-16" : "ml-64"
-                    }`}>
-                    {/* Top Bar */}
+            <div className="flex h-dvh overflow-hidden">
+                <Sidebar compact={compact} />
+                <div className={`flex min-w-0 flex-1 flex-col transition-[margin] duration-200 ease-out ${compact || isSidebarCollapsed ? "ml-14" : "ml-56"}`}>
                     <TopBar />
-
-                    {/* Page Content */}
-                    <main className="flex-1 overflow-auto p-4">
+                    <main className="min-w-0 flex-1 overflow-auto px-3 pb-8 pt-5 sm:px-6 sm:pt-6 xl:px-9 [scrollbar-gutter:stable]">
                         {children}
                     </main>
                 </div>
             </div>
 
-            {/* Floating Optimization Cart */}
             <OptimizationCart />
         </div>
     );

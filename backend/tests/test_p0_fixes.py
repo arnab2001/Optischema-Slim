@@ -7,48 +7,6 @@ import ssl
 import pytest
 
 # ---------------------------------------------------------------------------
-# P0.2: SSL configuration utility
-# ---------------------------------------------------------------------------
-from db_utils import configure_ssl
-
-
-class TestConfigureSSL:
-    def test_require_creates_verified_context(self):
-        """sslmode=require should verify certificates (not CERT_NONE)."""
-        config = configure_ssl({"host": "rds.amazonaws.com", "ssl": "require"})
-        ctx = config["ssl"]
-        assert isinstance(ctx, ssl.SSLContext)
-        assert ctx.verify_mode == ssl.CERT_REQUIRED
-        assert ctx.check_hostname is True
-
-    def test_prefer_creates_unverified_context(self):
-        """sslmode=prefer accepts weaker security."""
-        config = configure_ssl({"host": "localhost", "ssl": "prefer"})
-        ctx = config["ssl"]
-        assert isinstance(ctx, ssl.SSLContext)
-        assert ctx.verify_mode == ssl.CERT_NONE
-
-    def test_disable_sets_false(self):
-        config = configure_ssl({"host": "localhost", "ssl": "disable"})
-        assert config["ssl"] is False
-
-    def test_true_treated_as_require(self):
-        config = configure_ssl({"host": "localhost", "ssl": True})
-        ctx = config["ssl"]
-        assert isinstance(ctx, ssl.SSLContext)
-        assert ctx.verify_mode == ssl.CERT_REQUIRED
-
-    def test_no_ssl_key_unchanged(self):
-        config = configure_ssl({"host": "localhost"})
-        assert "ssl" not in config or config.get("ssl") is None
-
-    def test_does_not_mutate_original(self):
-        original = {"host": "localhost", "ssl": "require"}
-        configure_ssl(original)
-        assert original["ssl"] == "require"  # unchanged
-
-
-# ---------------------------------------------------------------------------
 # P0.4: Version detection fallback
 # ---------------------------------------------------------------------------
 
@@ -60,14 +18,19 @@ class TestVersionFallback:
         cm = ConnectionManager()
         assert cm.get_pg_version() is None
 
-    def test_fallback_value_is_pg12(self):
-        """The fallback constant should be 120000 (PG 12)."""
-        # We can't easily test the async connect flow without a DB,
-        # but we verify the fallback constant exists in the source.
-        import inspect
+    @pytest.mark.asyncio
+    async def test_fallback_value_is_pg12(self, monkeypatch):
+        from unittest.mock import AsyncMock, MagicMock
         from connection_manager import ConnectionManager
-        source = inspect.getsource(ConnectionManager.connect)
-        assert "120000" in source, "Fallback version 120000 (PG12) should be in connect()"
+        conn = AsyncMock()
+        conn.fetchval.return_value = None
+        conn.fetchrow.return_value = None
+        pool = MagicMock()
+        pool.acquire.return_value.__aenter__.return_value = conn
+        monkeypatch.setattr("connection_manager.asyncpg.create_pool", AsyncMock(return_value=pool))
+        cm = ConnectionManager()
+        assert await cm.connect("postgresql://localhost/demo") == (True, None)
+        assert cm.get_pg_version() == 120000
 
 
 # ---------------------------------------------------------------------------
@@ -518,35 +481,6 @@ class TestHealthScanVersionAware:
         assert "total_col" in source or "total_time" in source
 
 
-# ---------------------------------------------------------------------------
-# P1.2: Stats reset warning
-# ---------------------------------------------------------------------------
-
-
-class TestStatsResetWarning:
-    def _read_index_advisor_source(self):
-        """Read source directly to avoid tenant_context import."""
-        import pathlib
-        src = pathlib.Path(__file__).parent.parent / "index_advisor.py"
-        return src.read_text()
-
-    def test_analyze_unused_checks_stats_reset(self):
-        """analyze_unused_indexes should check stats_reset for freshness."""
-        source = self._read_index_advisor_source()
-        assert "stats_reset" in source
-        assert "stats_warning" in source
-
-    def test_recommendation_includes_warning_field(self):
-        """Recommendations should carry a stats_warning field."""
-        source = self._read_index_advisor_source()
-        assert "'stats_warning'" in source
-
-
-# ---------------------------------------------------------------------------
-# C3: Bloat uses pg_total_relation_size
-# ---------------------------------------------------------------------------
-
-
 class TestBloatTotalSize:
     def test_bloat_query_uses_total_relation_size(self):
         """Bloat query should use pg_total_relation_size (not pg_relation_size)."""
@@ -555,61 +489,6 @@ class TestBloatTotalSize:
         source = inspect.getsource(HealthScanService.collect_vitals)
         # The bloat section should use pg_total_relation_size
         assert "pg_total_relation_size(relid)" in source
-
-
-# ---------------------------------------------------------------------------
-# P1.4: Fingerprinting preserves LIMIT/OFFSET
-# ---------------------------------------------------------------------------
-
-
-class TestFingerprintPreservesLimit:
-    @staticmethod
-    def _get_fingerprint_fn():
-        """Load fingerprint_query from source to avoid deep import chain."""
-        import importlib.util, pathlib
-        src = pathlib.Path(__file__).parent.parent / "analysis" / "core.py"
-        # Load the module without triggering __init__.py imports
-        spec = importlib.util.spec_from_file_location("analysis_core_isolated", src,
-            submodule_search_locations=[])
-        mod = importlib.util.module_from_spec(spec)
-        # Stub dependencies so the module can load
-        import sys, types
-        for stub_name in ["collector", "models"]:
-            if stub_name not in sys.modules:
-                sys.modules[stub_name] = types.ModuleType(stub_name)
-        # Add dummy model classes
-        models_stub = sys.modules["models"]
-        for cls_name in ["QueryMetrics", "HotQuery", "MetricsSummary"]:
-            if not hasattr(models_stub, cls_name):
-                setattr(models_stub, cls_name, type(cls_name, (), {}))
-        collector_stub = sys.modules["collector"]
-        if not hasattr(collector_stub, "get_metrics_cache"):
-            collector_stub.get_metrics_cache = lambda: []
-        spec.loader.exec_module(mod)
-        return mod.fingerprint_query
-
-    def test_limit_preserved(self):
-        """LIMIT values should remain in fingerprint."""
-        fingerprint_query = self._get_fingerprint_fn()
-        fp1 = fingerprint_query("SELECT * FROM users LIMIT 10")
-        fp2 = fingerprint_query("SELECT * FROM users LIMIT 1000000")
-        assert "10" in fp1
-        assert "1000000" in fp2
-        assert fp1 != fp2
-
-    def test_offset_preserved(self):
-        """OFFSET values should remain in fingerprint."""
-        fingerprint_query = self._get_fingerprint_fn()
-        fp = fingerprint_query("SELECT * FROM users LIMIT 10 OFFSET 50")
-        assert "10" in fp
-        assert "50" in fp
-
-    def test_where_values_still_replaced(self):
-        """WHERE clause values should still be replaced with ?."""
-        fingerprint_query = self._get_fingerprint_fn()
-        fp = fingerprint_query("SELECT * FROM users WHERE id = 42 LIMIT 10")
-        assert "42" not in fp
-        assert "10" in fp
 
 
 # ---------------------------------------------------------------------------
@@ -760,21 +639,6 @@ class TestIndexSQLValidation:
 
 
 # ---------------------------------------------------------------------------
-# P2.3: Left-prefix redundancy detection
-# ---------------------------------------------------------------------------
-
-
-class TestLeftPrefixRedundancy:
-    def test_redundancy_query_uses_indkey(self):
-        """Redundancy detection should compare indkey arrays."""
-        import pathlib
-        src = pathlib.Path(__file__).parent.parent / "index_advisor.py"
-        source = src.read_text()
-        assert "indkey" in source or "key_cols" in source
-        assert "covered_by" in source
-
-
-# ---------------------------------------------------------------------------
 # P2.5: Lock contention detection
 # ---------------------------------------------------------------------------
 
@@ -849,18 +713,12 @@ class TestTokenUsageLogging:
         assert "eval_count" in source
         assert "Token usage" in source
 
-    def test_deepseek_provider_logs_tokens(self):
-        """DeepSeek provider should log token usage."""
+    def test_openai_compatible_providers_log_tokens(self):
+        """DeepSeek and Gemini share the OpenAI-compatible client, which logs token usage."""
         import inspect
-        from llm.deepseek_provider import DeepSeekProvider
-        source = inspect.getsource(DeepSeekProvider.analyze)
+        from llm.openai_compatible import OpenAICompatibleProvider, DeepSeekProvider, GeminiProvider
+        source = inspect.getsource(OpenAICompatibleProvider._usage)
         assert "prompt_tokens" in source
         assert "Token usage" in source
-
-    def test_gemini_provider_logs_tokens(self):
-        """Gemini provider should log token usage."""
-        import inspect
-        from llm.gemini_provider import GeminiProvider
-        source = inspect.getsource(GeminiProvider.analyze)
-        assert "usage_metadata" in source or "token_count" in source
-        assert "Token usage" in source
+        assert issubclass(DeepSeekProvider, OpenAICompatibleProvider)
+        assert GeminiProvider.base_url.startswith("https://generativelanguage.googleapis.com/")

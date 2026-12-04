@@ -4,11 +4,149 @@ Fetches query metrics from pg_stat_statements.
 """
 
 import logging
+import asyncpg
 from typing import List, Dict, Any, Tuple, Optional
 from connection_manager import connection_manager
 
 logger = logging.getLogger(__name__)
 
+
+def tracking_preview(query):
+    """Use SQL tokens so previews omit values and avoid parser diagnostics."""
+    from sqlglot import Tokenizer, TokenType
+    from sqlglot.errors import TokenError
+
+    if not query or len(query) > 2000:
+        return None
+    try:
+        tokens = Tokenizer(dialect="postgres").tokenize(query)
+    except TokenError:
+        return None
+    if not tokens:
+        return None
+    token_types = [token.token_type for token in tokens]
+    operation = token_types[0]
+    relation_token = {
+        TokenType.SELECT: TokenType.FROM,
+        TokenType.DELETE: TokenType.FROM,
+        TokenType.INSERT: TokenType.INTO,
+        TokenType.UPDATE: TokenType.UPDATE,
+    }.get(operation)
+    if relation_token is None:
+        return None
+    if relation_token in token_types:
+        index = token_types.index(relation_token) + 1
+        if index < len(tokens) and tokens[index].token_type in (TokenType.VAR, TokenType.IDENTIFIER):
+            return f"{operation.name} · {tokens[index].text[:48]}"
+    return operation.name
+
+
+
+def quote_ident(name: str) -> str:
+    """Body of a double-quoted SQL identifier, for SQL we show users to copy."""
+    return name.replace('"', '""')
+
+
+# Below this share of database time, statements hidden from the connected role are
+# noise (typically the operator's own monitoring) and not worth a warning.
+HIDDEN_SHARE_WARN = 0.05
+# Suggest another database once it holds at least this share of the server's statement time
+# and more than the connected one: the usual cause is connecting to "postgres" by default.
+ELSEWHERE_SHARE_WARN = 0.25
+
+
+def _statement_time_sql() -> str:
+    """Statement time per database/role/visibility. Reads pg_stat_statements(false) so the
+    query-text file is not loaded, and counts only top-level statements so track=all does not
+    count nested time twice."""
+    version = connection_manager.get_pg_version() or 120000
+    time_col = "s.total_exec_time" if version >= 130000 else "s.total_time"
+    toplevel = "AND s.toplevel" if version >= 140000 else ""
+    return f"""
+        SELECT d.datname AS database, r.rolname AS role, s.queryid IS NULL AS hidden,
+               sum({time_col}) AS ms, bool_or(d.datistemplate) AS template,
+               bool_or(d.datallowconn AND has_database_privilege(d.oid, 'CONNECT')) AS can_connect
+        FROM pg_stat_statements(false) s
+        LEFT JOIN pg_database d ON d.oid = s.dbid
+        LEFT JOIN pg_roles r ON r.oid = s.userid
+        WHERE true {toplevel}
+        GROUP BY 1, 2, 3
+    """
+
+
+def _busiest_elsewhere(databases: Dict[str, Dict[str, Any]], here: float, total: float) -> Optional[Dict[str, Any]]:
+    """The busiest database this role can connect to, if it clearly holds the workload."""
+    reachable = {name: d for name, d in databases.items() if d["can_connect"] and not d["template"]}
+    if not reachable or not total:
+        return None
+    name, busiest = max(reachable.items(), key=lambda item: item[1]["value"])
+    if busiest["value"] <= here or busiest["value"] / total < ELSEWHERE_SHARE_WARN:
+        return None
+    return {"database": name, "share": round(busiest["value"] / total, 4), **(
+        {"visible_share": round(busiest["visible"] / busiest["value"], 4)} if "visible" in busiest else {})}
+
+
+async def measure_visibility(conn) -> Optional[Dict[str, Any]]:
+    """What share of statement time the Monitor can actually list, and why the rest is missing.
+
+    pg_stat_statements is server-wide and, without pg_read_all_stats, still reports every
+    row's database, role and timings; only other roles' queryid and text are hidden. So both
+    blind spots can be measured exactly instead of warned about in the abstract:
+      - hidden: statements in this database run by roles we cannot read
+      - elsewhere: a busier database on the same server this role could connect to"""
+    try:
+        rows = await conn.fetch(_statement_time_sql())
+        current, role = await conn.fetchrow("SELECT current_database(), current_user")
+    except asyncpg.PostgresError:
+        return None  # pg_stat_statements missing or unreadable; the readiness check reports that.
+
+    server_ms = sum(row["ms"] or 0 for row in rows)
+    here_ms = 0.0
+    hidden: Dict[str, float] = {}
+    databases: Dict[str, Dict[str, Any]] = {}
+    for row in rows:
+        ms = row["ms"] or 0
+        if row["database"] == current:
+            here_ms += ms
+            if row["hidden"]:
+                other = row["role"] or "unknown"
+                hidden[other] = hidden.get(other, 0) + ms
+        elif row["database"]:
+            entry = databases.setdefault(row["database"], {"value": 0.0, "visible": 0.0, "can_connect": False, "template": False})
+            entry["value"] += ms
+            entry["visible"] += 0 if row["hidden"] else ms
+            entry["can_connect"] |= bool(row["can_connect"])
+            entry["template"] |= bool(row["template"])
+    share = sum(hidden.values()) / here_ms if here_ms else 0.0
+    return {
+        "database": current,
+        "role": role,
+        "grant_sql": f'GRANT pg_read_all_stats TO "{quote_ident(role)}";' if share >= HIDDEN_SHARE_WARN else None,
+        "here_share": round(here_ms / server_ms, 4) if server_ms else 1.0,
+        "hidden_share": round(share, 4),
+        "hidden_roles": [name for name, _ in sorted(hidden.items(), key=lambda item: -item[1])],
+        "significant": share >= HIDDEN_SHARE_WARN,
+        "elsewhere": _busiest_elsewhere(databases, here_ms, server_ms),
+    }
+
+
+async def busiest_other_database(conn) -> Optional[Dict[str, Any]]:
+    """Where to move a connection that landed on the default database. Statement time when
+    pg_stat_statements exists here; otherwise transaction counts from pg_stat_database, since
+    managed services usually create the extension only in the application's database."""
+    visibility = await measure_visibility(conn)
+    if visibility is not None:
+        return visibility["elsewhere"]
+    rows = await conn.fetch("""
+        SELECT d.datname AS database, (s.xact_commit + s.xact_rollback)::float8 AS value,
+               d.datistemplate AS template, d.datname = current_database() AS here,
+               d.datallowconn AND has_database_privilege(d.oid, 'CONNECT') AS can_connect
+        FROM pg_stat_database s JOIN pg_database d ON d.oid = s.datid
+    """)
+    here = sum(row["value"] for row in rows if row["here"])
+    total = sum(row["value"] for row in rows)
+    others = {row["database"]: dict(row) for row in rows if not row["here"]}
+    return _busiest_elsewhere(others, here, total)
 
 class MetricService:
     def _build_query_metrics_sql(self, include_system_queries: bool = False) -> tuple[str, str, str]:
@@ -38,6 +176,8 @@ class MetricService:
         
         select_clause = f"""
             CAST(queryid AS TEXT) AS queryid,
+            userid::bigint AS userid,
+            (to_jsonb(pg_stat_statements)->>'toplevel')::boolean AS toplevel,
             query,
             {total_time_expr}::BIGINT AS total_time,
             calls::BIGINT,
@@ -52,12 +192,15 @@ class MetricService:
             shared_blks_dirtied::BIGINT,
             temp_blks_read::BIGINT,
             temp_blks_written::BIGINT,
-            blk_read_time::FLOAT8,
-            blk_write_time::FLOAT8
+            COALESCE(to_jsonb(pg_stat_statements)->>'shared_blk_read_time', to_jsonb(pg_stat_statements)->>'blk_read_time')::FLOAT8 AS blk_read_time,
+            COALESCE(to_jsonb(pg_stat_statements)->>'shared_blk_write_time', to_jsonb(pg_stat_statements)->>'blk_write_time')::FLOAT8 AS blk_write_time
         """
         
         # Build WHERE clause with conditional filtering
-        where_conditions = ["1=1"]
+        where_conditions = [
+            "dbid=(SELECT oid FROM pg_database WHERE datname=current_database()) AND queryid IS NOT NULL",
+            r"AND query !~* '\m(create|alter)\s+(user|role|group)\M'",
+        ]
         if not include_system_queries:
             where_conditions.extend([
                 "AND query NOT ILIKE 'EXPLAIN%'",
@@ -90,8 +233,10 @@ class MetricService:
         pool = await connection_manager.get_pool()
         if not pool:
             logger.warning("No active database connection")
-            return {"metrics": [], "total_count": 0}
+            return {"metrics": [], "total_count": 0, "metrics_available": False, "notice": "Connect a database to load query statistics."}
         
+        from services.tracking import IDENTITY_NOTICE, target_id, target_name
+        target = {"target": target_id(pool), "target_label": target_name()}
         # Clamp sample_size to sane limits
         sample_size = max(10, min(sample_size, 500))
         
@@ -106,9 +251,9 @@ class MetricService:
                 """)
                 
                 if not enabled:
-                    logger.warning("pg_stat_statements is not enabled")
-                    return {"metrics": [], "total_count": 0}
+                    return {**target, "metrics": [], "total_count": 0, "metrics_available": False, "notice": "Ask your DBA to enable pg_stat_statements in this database."}
                 
+                visibility = await measure_visibility(conn)
                 # Build version-aware SQL
                 select_clause, where_clause, order_by_expr = self._build_query_metrics_sql(include_system_queries)
                 
@@ -128,13 +273,17 @@ class MetricService:
                 rows = await conn.fetch(query)
                 
                 return {
-                    "metrics": [dict(row) for row in rows],
-                    "total_count": total_count
+                    "metrics": [dict(row, tracking_preview=tracking_preview(row["query"])) for row in rows],
+                    "total_count": total_count,
+                    "metrics_available": True,
+                    **target,
+                    "visibility": visibility,
+                    "notice": None if target["target"] else IDENTITY_NOTICE,
                 }
                 
         except Exception as e:
-            logger.error(f"Error fetching metrics: {e}")
-            return {"metrics": [], "total_count": 0}
+            logger.warning("Statistics unavailable (%s)", type(e).__name__)
+            return {**target, "metrics": [], "total_count": 0, "metrics_available": False, "notice": "Check pg_stat_statements preload, version and read permissions with your DBA."}
 
     async def fetch_vitals(self) -> Dict[str, Any]:
         """
@@ -237,13 +386,12 @@ class MetricService:
                                         """) or 1)
                                     qps_value = round(float(tx_calls["tx_count"]) / max(tx_window, 1.0), 2)
                         except Exception as e:
-                            # Extension is enabled but querying stats failed - keep status as ok, value stays 0.0
                             logger.warning(f"Could not query pg_stat_statements (extension enabled): {e}")
-                            # qps_value already 0.0, qps_status already "ok"
+                            qps_status = "insufficient_data"
                 except Exception as e:
                     # Extension check itself failed
                     logger.warning(f"Could not check pg_stat_statements extension: {e}")
-                    qps_status = "disabled"
+                    qps_status = "insufficient_data"
                 
                 # Get WAL stats from pg_stat_bgwriter
                 wal_stats = {}
@@ -433,26 +581,28 @@ class MetricService:
             logger.error(f"Error resetting stats: {e}")
             return False
 
-    async def fetch_single_query(self, queryid: str) -> Optional[Dict[str, Any]]:
+    async def fetch_single_query(self, queryid: str, *, pool=None, userid=None, toplevel=None) -> Optional[Dict[str, Any]]:
         """
         Fetch a single query's metrics by queryid.
         """
-        pool = await connection_manager.get_pool()
+        pool = pool or await connection_manager.get_pool()
         if not pool:
             return None
             
         try:
             async with pool.acquire() as conn:
                 # Build version-aware SQL (always include system for direct lookup)
-                select_clause, _, _ = self._build_query_metrics_sql(include_system_queries=True)
+                select_clause, where_clause, _ = self._build_query_metrics_sql(include_system_queries=True)
                 
                 query = f"""
                     SELECT {select_clause}
                     FROM pg_stat_statements
-                    WHERE CAST(queryid AS TEXT) = $1
+                    WHERE {where_clause} AND CAST(queryid AS TEXT) = $1
+                      AND ($2::bigint IS NULL OR userid::bigint = $2)
+                      AND ($3::boolean IS NULL OR (to_jsonb(pg_stat_statements)->>'toplevel')::boolean = $3)
                     LIMIT 1
                 """
-                row = await conn.fetchrow(query, queryid)
+                row = await conn.fetchrow(query, queryid, userid, toplevel)
                 return dict(row) if row else None
         except Exception as e:
             logger.error(f"Error fetching single query {queryid}: {e}")

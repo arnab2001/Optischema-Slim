@@ -1,7 +1,10 @@
 import logging
 import re
+
+import asyncpg
 from typing import Dict, Any, List, Optional
 from connection_manager import connection_manager
+from services.metric_service import measure_visibility
 
 logger = logging.getLogger(__name__)
 
@@ -35,7 +38,9 @@ class ExtensionService:
 
         async with pool.acquire() as conn:
             # 1. Get shared_preload_libraries
-            preload_libs = await conn.fetchval("SHOW shared_preload_libraries")
+            preload_libs = await conn.fetchval(
+                "SELECT setting FROM pg_catalog.pg_settings WHERE name = 'shared_preload_libraries'"
+            )
             preload_list = [lib.strip() for lib in preload_libs.split(',')] if preload_libs else []
 
             # 2. Get available extensions info
@@ -72,7 +77,25 @@ class ExtensionService:
                 
                 # Special case: pg_stat_statements MUST be preloaded
                 requires_preload = name == "pg_stat_statements"
-                preload_missing = requires_preload and not is_preloaded
+                preload_missing = requires_preload and preload_libs is not None and not is_preloaded
+                stats_read_error = None
+                if requires_preload and is_enabled and not preload_missing:
+                    try:
+                        await conn.fetchrow("""
+                            SELECT s.toplevel, s.calls, s.total_exec_time, i.stats_reset, i.dealloc
+                            FROM pg_stat_statements s CROSS JOIN pg_stat_statements_info i
+                            LIMIT 1
+                        """)
+                        is_preloaded = True
+                    except asyncpg.ObjectNotInPrerequisiteStateError:
+                        preload_missing = True
+                    except asyncpg.UndefinedColumnError:
+                        stats_read_error = "Ask your DBA to upgrade pg_stat_statements to version 1.9 or later."
+                    except (asyncpg.InsufficientPrivilegeError, asyncpg.UndefinedTableError):
+                        stats_read_error = (
+                            "Tracking requires pg_stat_statements 1.9 or later. Ask your DBA to check the version "
+                            "and give the monitoring role read access to pg_stat_statements and pg_stat_statements_info."
+                        )
 
                 remediation = None
                 if not is_available:
@@ -87,6 +110,8 @@ class ExtensionService:
                         remediation = "Add 'pg_stat_statements' to 'shared_preload_libraries' in postgresql.conf and restart Postgres."
                     else:
                         remediation = "Consult your provider docs for enabling 'shared_preload_libraries' for pg_stat_statements."
+                elif stats_read_error:
+                    remediation = stats_read_error
                 elif not is_enabled and not has_create_permissions:
                     remediation = f"Ask your DBA to run: CREATE EXTENSION {name};"
 
@@ -97,6 +122,7 @@ class ExtensionService:
                     "preloaded": is_preloaded,
                     "requires_preload": requires_preload,
                     "preload_missing": preload_missing,
+                    "readable": stats_read_error is None,
                     "version": installed_map.get(name) or (available_map.get(name)['default_version'] if is_available else None),
                     "description": available_map.get(name)['comment'] if is_available else "Not available on this PostgreSQL instance",
                     "remediation": remediation,
@@ -104,6 +130,36 @@ class ExtensionService:
                 })
 
         return status_list
+
+    async def get_access_status(self) -> Optional[Dict[str, Any]]:
+        """What the connected role can see. Without pg_read_all_stats, statements run
+        by other roles appear as '<insufficient privilege>' in pg_stat_statements."""
+        pool = await connection_manager.get_pool()
+        if not pool:
+            return None
+        try:
+            async with pool.acquire() as conn:
+                row, gap = await self._access_row(conn), await measure_visibility(conn)
+        except Exception as e:  # a dead pool reads as "unknown access", not a failed check
+            logger.warning("Access check failed (%s)", type(e).__name__)
+            return None
+        return {
+            "hidden": gap,
+            "server_version": row["server_version"].split(" ")[0],
+            "database": row["database"],
+            "role": row["role"],
+            "reads_all_stats": bool(row["reads_all_stats"]),
+        }
+
+    @staticmethod
+    async def _access_row(conn):
+        return await conn.fetchrow("""
+                SELECT current_setting('server_version') AS server_version,
+                       current_database() AS database,
+                       current_user AS role,
+                       (SELECT rolsuper FROM pg_roles WHERE rolname = current_user)
+                         OR pg_has_role(current_user, 'pg_read_all_stats', 'member') AS reads_all_stats
+            """)
 
     async def enable_extension(self, name: str) -> Dict[str, Any]:
         """Attempt to enable a specific extension with smart error handling."""

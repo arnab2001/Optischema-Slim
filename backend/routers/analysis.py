@@ -3,6 +3,7 @@ Analysis Router for OptiSchema Slim.
 Handles EXPLAIN plans and 3-Tier Analysis (Index, Rewrite, Advisory).
 """
 
+import asyncpg
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 from typing import Dict, Any, Optional
@@ -48,16 +49,31 @@ async def analyze_query(request: AnalyzeRequest):
     Analyze a query using the 3-Tier Strategy (Index, Rewrite, Advisory).
     Returns cached result if available (15 min TTL). Pass refresh=true in body to force fresh analysis.
     """
-    cache_key = _query_cache_key(request.query)
+    pool = await connection_manager.get_pool()
+    from services.tracking import target_id
+    config = connection_manager.get_connection_config() or {}
+    identity = target_id(pool)
+    # Without pg_control_system the server has no stable identity; fall back to its address.
+    if not identity and pool is connection_manager.current_pool() and config.get("host"):
+        identity = [config.get("host"), config.get("port"), config.get("database")]
+    cache_key = json.dumps([_query_cache_key(request.query), identity, config.get("username")]) if identity else None
 
     # Check cache (skip for benchmark requests — those need fresh results)
-    if not request.refresh and not request.scenario_id:
+    if cache_key and not request.refresh and not request.scenario_id:
         cached = app_cache.get(cache_key)
         if cached:
-            age = app_cache.get_age(cache_key)
-            cached["_cached"] = True
-            cached["_cache_age_seconds"] = round(age) if age else 0
-            return cached
+            # A restarted tunnel can leave a cached result even after the pool
+            # loses its original database. Verify the connection before reuse.
+            try:
+                async with pool.acquire(timeout=3) as conn:
+                    await conn.execute("SELECT 1", timeout=3)
+            except (asyncpg.PostgresError, asyncpg.InterfaceError, OSError, TimeoutError):
+                if not request.cache_only:
+                    raise HTTPException(409, "Database connection changed or is unavailable. Reconnect and retry.")
+            else:
+                if pool is connection_manager.current_pool():
+                    age = app_cache.get_age(cache_key)
+                    return {**cached, "_cached": True, "_cache_age_seconds": round(age) if age else 0}
 
     # cache_only mode: don't run fresh analysis, just return empty
     if request.cache_only:
@@ -76,7 +92,8 @@ async def analyze_query(request: AnalyzeRequest):
         raise HTTPException(status_code=400, detail=error_detail)
 
     # Cache the successful result (15 min TTL)
-    app_cache.set(cache_key, result, ttl=900)
+    if cache_key and pool is connection_manager.current_pool():
+        app_cache.set(cache_key, result, ttl=900)
     result["_cached"] = False
 
     # If it's a benchmark request, save to PostgreSQL

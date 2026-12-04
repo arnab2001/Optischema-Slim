@@ -3,12 +3,9 @@
 import { useState } from "react";
 import { ShoppingCart, X, Trash2, Play, Download, ChevronUp, ChevronDown, AlertTriangle } from "lucide-react";
 import { useCartStore, CartItem } from "@/store/cartStore";
-import { useAppStore } from "@/store/appStore";
 import { toast } from "sonner";
 
 export function OptimizationCart() {
-    const { theme } = useAppStore();
-    const isDark = theme === "dark";
     const { items, removeItem, clearCart, totalEstimatedImprovement } = useCartStore();
     const [isOpen, setIsOpen] = useState(false);
     const [isApplying, setIsApplying] = useState(false);
@@ -42,8 +39,6 @@ export function OptimizationCart() {
 
             const res = await fetch(`${apiUrl}/api/cart/apply`, {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ tenant_id: "default" }),
             });
 
             const data = await res.json();
@@ -67,8 +62,6 @@ export function OptimizationCart() {
             // Clear backend cart first to avoid stale items
             await fetch(`${apiUrl}/api/cart/clear`, {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ tenant_id: "default" }),
             });
 
             for (const item of items) {
@@ -89,7 +82,7 @@ export function OptimizationCart() {
                 });
             }
 
-            const res = await fetch(`${apiUrl}/api/cart/export?tenant_id=default`);
+            const res = await fetch(`${apiUrl}/api/cart/export`);
             if (!res.ok) {
                 toast.error("Export failed");
                 return;
@@ -112,10 +105,10 @@ export function OptimizationCart() {
 
     const getTypeBadgeColor = (type: string) => {
         switch (type) {
-            case "index": return "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300";
-            case "rewrite": return "bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300";
-            case "drop": return "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300";
-            default: return "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300";
+            case "index": return "bg-[var(--wb-accent-weak)] text-[var(--wb-accent-text)]";
+            case "rewrite": return "bg-[var(--wb-raised)] text-[var(--wb-text)]";
+            case "drop": return "bg-[var(--wb-negative-weak)] text-[var(--wb-negative)]";
+            default: return "bg-[var(--wb-raised)] text-[var(--wb-muted)]";
         }
     };
 
@@ -125,23 +118,19 @@ export function OptimizationCart() {
         <div className="fixed bottom-6 right-6 z-50">
             {/* Expanded Panel */}
             {isOpen && (
-                <div className={`mb-3 w-96 rounded-xl shadow-2xl border overflow-hidden ${isDark
-                    ? "bg-slate-900 border-slate-700"
-                    : "bg-white border-slate-200"
-                    }`}>
+                <div className="mb-3 w-96 rounded-xl shadow-[var(--wb-shadow-pop)] border overflow-hidden bg-[var(--wb-surface)] border-[var(--wb-border)]">
                     {/* Panel Header */}
-                    <div className={`flex items-center justify-between px-4 py-3 border-b ${isDark ? "border-slate-700 bg-slate-800/50" : "border-slate-200 bg-slate-50"
-                        }`}>
+                    <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--wb-border)] bg-[var(--wb-raised)]">
                         <div className="flex items-center gap-2">
-                            <ShoppingCart className="w-4 h-4 text-blue-500" />
-                            <span className={`text-sm font-bold ${isDark ? "text-white" : "text-slate-800"}`}>
+                            <ShoppingCart className="w-4 h-4 text-[var(--wb-accent-text)]" />
+                            <span className="text-sm font-bold text-[var(--wb-text)]">
                                 Optimization Cart
                             </span>
-                            <span className="text-xs text-slate-500">({items.length})</span>
+                            <span className="text-xs text-[var(--wb-faint)]">({items.length})</span>
                         </div>
                         <button
                             onClick={() => setIsOpen(false)}
-                            className={`p-1 rounded hover:bg-opacity-10 ${isDark ? "text-slate-400 hover:bg-white" : "text-slate-500 hover:bg-black"}`}
+                            className="wb-icon-control size-6"
                         >
                             <X className="w-4 h-4" />
                         </button>
@@ -152,8 +141,7 @@ export function OptimizationCart() {
                         {items.map((item) => (
                             <div
                                 key={item.id}
-                                className={`flex items-start gap-3 px-4 py-3 border-b last:border-b-0 ${isDark ? "border-slate-800 hover:bg-slate-800/40" : "border-slate-100 hover:bg-slate-50"
-                                    }`}
+                                className="flex items-start gap-3 px-4 py-3 border-b last:border-b-0 border-[var(--wb-border)] hover:bg-[var(--wb-raised)]"
                             >
                                 <div className="flex-1 min-w-0">
                                     <div className="flex items-center gap-2 mb-1">
@@ -161,21 +149,21 @@ export function OptimizationCart() {
                                             {item.type}
                                         </span>
                                         {item.estimatedImprovement != null && item.estimatedImprovement > 0 && (
-                                            <span className="text-[10px] text-green-500 font-bold">
+                                            <span className="text-[10px] text-[var(--wb-positive)] font-bold">
                                                 +{item.estimatedImprovement}%
                                             </span>
                                         )}
                                     </div>
-                                    <p className={`text-xs truncate ${isDark ? "text-slate-300" : "text-slate-700"}`}>
+                                    <p className="text-xs truncate text-[var(--wb-text)]">
                                         {item.description}
                                     </p>
-                                    <p className={`text-[10px] font-mono truncate mt-0.5 ${isDark ? "text-slate-500" : "text-slate-400"}`}>
+                                    <p className="text-[10px] font-mono truncate mt-0.5 text-[var(--wb-muted)]">
                                         {item.sql}
                                     </p>
                                 </div>
                                 <button
                                     onClick={() => removeItem(item.id)}
-                                    className="p-1 text-slate-400 hover:text-red-500 transition-colors flex-shrink-0"
+                                    className="p-1 text-[var(--wb-faint)] hover:text-[var(--wb-negative)] transition-colors flex-shrink-0"
                                 >
                                     <Trash2 className="w-3.5 h-3.5" />
                                 </button>
@@ -184,19 +172,19 @@ export function OptimizationCart() {
                     </div>
 
                     {/* Summary & Actions */}
-                    <div className={`px-4 py-3 border-t space-y-3 ${isDark ? "border-slate-700 bg-slate-800/30" : "border-slate-200 bg-slate-50/50"}`}>
+                    <div className="px-4 py-3 border-t space-y-3 border-[var(--wb-border)] bg-[var(--wb-raised)]">
                         {totalEstimatedImprovement() > 0 && (
-                            <div className={`text-xs ${isDark ? "text-slate-400" : "text-slate-500"}`}>
-                                Total estimated improvement: <span className="font-bold text-green-500">+{totalEstimatedImprovement()}%</span>
+                            <div className="text-xs text-[var(--wb-muted)]">
+                                Total estimated improvement: <span className="font-bold text-[var(--wb-positive)]">+{totalEstimatedImprovement()}%</span>
                             </div>
                         )}
 
                         {/* Confirmation Dialog */}
                         {showConfirm && (
-                            <div className={`p-3 rounded-lg border ${isDark ? "bg-yellow-900/20 border-yellow-700/50" : "bg-yellow-50 border-yellow-200"}`}>
+                            <div className="p-3 rounded-lg bg-[var(--wb-heat-weak)]">
                                 <div className="flex items-start gap-2 mb-2">
-                                    <AlertTriangle className="w-4 h-4 text-yellow-500 flex-shrink-0 mt-0.5" />
-                                    <p className={`text-xs ${isDark ? "text-yellow-300" : "text-yellow-700"}`}>
+                                    <AlertTriangle className="w-4 h-4 text-[var(--wb-heat)] flex-shrink-0 mt-0.5" />
+                                    <p className="text-xs text-[var(--wb-text)]">
                                         This will execute {items.length} SQL statement{items.length > 1 ? "s" : ""} in a single transaction on your connected database. Are you sure?
                                     </p>
                                 </div>
@@ -204,10 +192,10 @@ export function OptimizationCart() {
                                     <button
                                         onClick={handleApplyAll}
                                         disabled={isApplying}
-                                        className="flex-1 py-1.5 text-xs font-bold bg-green-600 hover:bg-green-500 text-white rounded-lg disabled:opacity-50 flex items-center justify-center gap-1"
+                                        className="wb-primary flex-1 justify-center text-xs"
                                     >
                                         {isApplying ? (
-                                            <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                                            <div className="w-3 h-3 border-2 border-current border-t-transparent rounded-full animate-spin" />
                                         ) : (
                                             <Play className="w-3 h-3" />
                                         )}
@@ -215,7 +203,7 @@ export function OptimizationCart() {
                                     </button>
                                     <button
                                         onClick={() => setShowConfirm(false)}
-                                        className={`px-3 py-1.5 text-xs font-bold rounded-lg ${isDark ? "bg-slate-700 text-slate-300 hover:bg-slate-600" : "bg-slate-200 text-slate-700 hover:bg-slate-300"}`}
+                                        className="wb-control text-xs"
                                     >
                                         Cancel
                                     </button>
@@ -227,24 +215,21 @@ export function OptimizationCart() {
                             <div className="flex gap-2">
                                 <button
                                     onClick={() => setShowConfirm(true)}
-                                    className="flex-1 py-2 text-xs font-bold bg-green-600 hover:bg-green-500 text-white rounded-lg flex items-center justify-center gap-1.5 shadow-lg shadow-green-500/20"
+                                    className="wb-primary flex-1 justify-center text-xs"
                                 >
                                     <Play className="w-3.5 h-3.5" />
                                     Apply All
                                 </button>
                                 <button
                                     onClick={handleExport}
-                                    className={`py-2 px-3 text-xs font-bold rounded-lg flex items-center gap-1.5 ${isDark
-                                        ? "bg-slate-700 text-slate-300 hover:bg-slate-600"
-                                        : "bg-slate-200 text-slate-700 hover:bg-slate-300"
-                                        }`}
+                                    className="wb-control text-xs"
                                 >
                                     <Download className="w-3.5 h-3.5" />
                                     Export SQL
                                 </button>
                                 <button
                                     onClick={() => { clearCart(); setIsOpen(false); }}
-                                    className="py-2 px-3 text-xs font-bold text-red-500 hover:text-red-400 rounded-lg hover:bg-red-500/10 flex items-center gap-1"
+                                    className="wb-icon-control text-[var(--wb-negative)] hover:text-[var(--wb-negative)] hover:bg-[var(--wb-negative-weak)]" aria-label="Clear cart"
                                 >
                                     <Trash2 className="w-3.5 h-3.5" />
                                 </button>
@@ -257,7 +242,7 @@ export function OptimizationCart() {
             {/* Floating Cart Button */}
             <button
                 onClick={() => setIsOpen(!isOpen)}
-                className="relative w-14 h-14 rounded-full bg-blue-600 hover:bg-blue-500 text-white shadow-xl shadow-blue-500/30 flex items-center justify-center transition-all hover:scale-105 active:scale-95"
+                className="wb-primary relative w-14 h-14 !rounded-full justify-center shadow-[var(--wb-shadow-pop)]"
             >
                 {isOpen ? (
                     <ChevronDown className="w-6 h-6" />
@@ -266,7 +251,7 @@ export function OptimizationCart() {
                 )}
                 {/* Count Badge */}
                 {!isOpen && (
-                    <span className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
+                    <span className="absolute -top-1 -right-1 w-5 h-5 bg-[var(--wb-text)] text-[var(--wb-surface)] text-[10px] font-bold rounded-full flex items-center justify-center">
                         {items.length}
                     </span>
                 )}

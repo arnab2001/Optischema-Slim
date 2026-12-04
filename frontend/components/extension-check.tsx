@@ -1,240 +1,257 @@
-"use client";
-
-import { useState, useEffect } from "react";
-import { CheckCircle2, AlertTriangle, Loader2, ArrowRight, Database } from "lucide-react";
-
-interface ExtensionCheckProps {
-    onComplete: () => void;
-    onBack?: () => void;
-}
-
-interface ExtensionStatus {
-    pgstat: boolean;
-    hypopg: boolean;
-}
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { ArrowRight, Check, Circle, Loader2, Minus, X } from "lucide-react";
+import { Link } from "react-router-dom";
+import { useConnectionStore } from "@/store/connectionStore";
+import { RoleList, useSwitchDatabase } from "@/components/data-coverage";
+import { CopySql } from "@/components/ui/copy-sql";
+import { formatShare } from "@/lib/format";
+import type { Visibility } from "@/lib/visibility";
 
 interface ExtensionDetail {
-    name: string;
-    available: boolean;
-    enabled: boolean;
-    preloaded?: boolean;
-    requires_preload?: boolean;
-    preload_missing?: boolean;
-    remediation?: string | null;
+  name: string;
+  available: boolean;
+  enabled: boolean;
+  preload_missing?: boolean;
+  readable?: boolean;
+  remediation?: string | null;
 }
 
-export function ExtensionCheck({ onComplete, onBack }: ExtensionCheckProps) {
-    const [checking, setChecking] = useState(true);
-    const [status, setStatus] = useState<ExtensionStatus>({ pgstat: false, hypopg: false });
-    const [extensions, setExtensions] = useState<ExtensionDetail[]>([]);
-    const [enabling, setEnabling] = useState<string | null>(null);
-    const [error, setError] = useState<string | null>(null);
+interface Access {
+  server_version: string;
+  database: string;
+  role: string;
+  reads_all_stats: boolean;
+  /** Measured, not assumed: where this server's statement time goes and what this role can read. */
+  hidden?: Visibility | null;
+}
 
-    const apiUrl = import.meta.env.VITE_API_URL || "";
+interface Readiness {
+  extensions: ExtensionDetail[];
+  access?: Access | null;
+  target_verified: boolean;
+}
 
-    const checkExtensions = async () => {
-        setChecking(true);
-        try {
-            const res = await fetch(`${apiUrl}/api/connection/extension/status`);
-            const data = await res.json();
-            const extList = (data.extensions || []) as ExtensionDetail[];
+/** pass: ready. warn: works with a gap. fail: blocks the core workflow. off: optional and absent. */
+type State = "pass" | "warn" | "fail" | "off";
 
-            setExtensions(extList);
+const STATE_ICON: Record<State, ReactNode> = {
+  pass: <Check className="size-3.5" strokeWidth={2.5} />,
+  warn: <Minus className="size-3.5" strokeWidth={2.5} />,
+  fail: <X className="size-3.5" strokeWidth={2.5} />,
+  off: <Circle className="size-2.5" strokeWidth={2.5} />,
+};
+const STATE_TONE: Record<State, string> = {
+  pass: "bg-[var(--wb-positive-weak)] text-[var(--wb-positive)]",
+  warn: "bg-[var(--wb-heat-weak)] text-[var(--wb-heat)]",
+  fail: "bg-[var(--wb-negative-weak)] text-[var(--wb-negative)]",
+  off: "bg-[var(--wb-raised)] text-[var(--wb-faint)]",
+};
 
-            const pgstat = extList.find((e: ExtensionDetail) => e.name === "pg_stat_statements")?.enabled || false;
-            const hypopg = extList.find((e: ExtensionDetail) => e.name === "hypopg")?.enabled || false;
+function Row({ state, title, tag, children }: { state: State; title: string; tag?: string; children?: ReactNode }) {
+  return (
+    <li className="flex gap-3 py-3">
+      <span className={`mt-px flex size-5 shrink-0 items-center justify-center rounded-full ${STATE_TONE[state]}`} aria-hidden="true">{STATE_ICON[state]}</span>
+      <div className="min-w-0 flex-1 text-[13px]">
+        <p className="flex items-baseline gap-2">
+          <span className="font-medium">{title}</span>
+          {tag && <span className="wb-faint text-2xs">{tag}</span>}
+          <span className="sr-only">{state === "pass" ? "ready" : state === "fail" ? "blocked" : state === "warn" ? "partial" : "not set up"}</span>
+        </p>
+        {children && <div className="wb-muted mt-0.5 leading-relaxed">{children}</div>}
+      </div>
+    </li>
+  );
+}
 
-            setStatus({
-                pgstat,
-                hypopg
-            });
-        } catch (e: any) {
-            console.error("Failed to check extensions:", e);
-            setError(`Failed to verify extension status: ${e.message}`);
-        } finally {
-            setChecking(false);
-        }
-    };
 
-    useEffect(() => {
-        checkExtensions();
-    }, []);
+/**
+ * Connecting as the app's own role is the normal case: every query that app runs is visible.
+ * Only other roles' statements are hidden, so we size that gap instead of warning in the abstract.
+ */
+function WorkloadRow({ access, onSwitched }: { access: Access; onSwitched: () => void }) {
+  const observationOnly = useConnectionStore((state) => state.observationOnly);
+  const { switchTo, switching, error } = useSwitchDatabase(onSwitched);
+  const away = access.hidden?.elsewhere;
+  if (!away) return null;
+  return (
+    <Row state="fail" title="Database with the workload" tag="wrong database">
+      {formatShare(away.share)} of this server's statement time runs in <code className="wb-mono">{away.database}</code>, not{" "}
+      <code className="wb-mono">{access.database}</code>. The Monitor only lists the connected database.
+      {!observationOnly && (
+        <button type="button" disabled={switching} onClick={() => switchTo(away.database)} className="wb-link mt-1 block font-medium disabled:opacity-60">
+          {switching ? "Switching…" : `Switch to ${away.database}`}
+        </button>
+      )}
+      {error && <span role="alert" className="mt-1 block text-[var(--wb-negative)]">{error}</span>}
+    </Row>
+  );
+}
 
-    const handleEnable = async (ext: "pgstat" | "hypopg") => {
-        const extName = ext === "pgstat" ? "pg_stat_statements" : "hypopg";
-        setEnabling(ext);
-        setError(null);
-        try {
-            const endpoint = `${apiUrl}/api/connection/extension/enable/${extName}`;
-            const res = await fetch(endpoint, { method: "POST" });
-            const data = await res.json();
+function VisibilityRows({ access }: { access: Access }) {
+  if (access.reads_all_stats) {
+    return <Row state="pass" title="Queries from every role">This role can see statements run by all users.</Row>;
+  }
+  const gap = access.hidden;
+  return <>
+    <Row state="pass" title={`Queries run by ${access.role}`}>
+      Every statement this role runs is listed and can be tracked.
+    </Row>
+    {gap && gap.hidden_share > 0 ? (
+      <Row state={gap.significant ? "warn" : "off"} title="Queries from other roles" tag={gap.significant ? "not visible" : "not needed"}>
+        {formatShare(gap.hidden_share)} of database time comes from <RoleList roles={gap.hidden_roles} />.
+        {gap.significant
+          ? <> That is enough to hide a costly query. To include it, an administrator can run:</>
+          : <> That is usually maintenance or monitoring traffic. You can skip this.</>}
+        {gap.grant_sql && <CopySql sql={gap.grant_sql} />}
+      </Row>
+    ) : null}
+  </>;
+}
 
-            if (!res.ok) {
-                throw new Error(data.detail || `Failed to enable ${extName}`);
-            }
+const sqlIn = (text?: string | null) => text?.match(/(CREATE EXTENSION [^;]+;)/i)?.[1] ?? null;
 
-            setStatus(prev => ({ ...prev, [ext]: true }));
-        } catch (err: any) {
-            setError(err.message);
-        } finally {
-            setEnabling(null);
-        }
-    };
+/**
+ * Step 2 of onboarding: what this connection can and cannot do, each gap with the exact fix.
+ * Only pg_stat_statements blocks the workflow; everything else degrades gracefully and says how.
+ */
+export function ExtensionCheck({ onBack }: { onBack?: () => void }) {
+  const observationOnly = useConnectionStore((state) => state.observationOnly);
+  const redirectedFrom = useConnectionStore((state) => state.redirectedFrom);
+  const { switchTo: switchBack, switching: switchingBack } = useSwitchDatabase(() => void checkExtensions());
+  const [readiness, setReadiness] = useState<Readiness | null>(null);
+  const [checking, setChecking] = useState(true);
+  const [enabling, setEnabling] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const apiUrl = import.meta.env.VITE_API_URL || "";
 
-    if (checking) {
-        return (
-            <div className="w-full max-w-md mx-auto bg-white rounded-xl shadow-lg border border-slate-200 p-8 text-center">
-                <Loader2 className="w-8 h-8 animate-spin text-blue-600 mx-auto mb-4" />
-                <h3 className="text-lg font-semibold text-slate-800">Verifying Database Setup...</h3>
-                <p className="text-slate-500 mt-2">Checking for required extensions.</p>
-            </div>
-        );
+  const checkExtensions = useCallback(async () => {
+    setChecking(true);
+    setError(null);
+    try {
+      const res = await fetch(`${apiUrl}/api/connection/extension/status`);
+      if (!res.ok) throw new Error();
+      const data: Readiness = await res.json();
+      if (!data.extensions.length) throw new Error();
+      setReadiness(data);
+    } catch {
+      setReadiness(null);
+      setError("Could not check this database. Check the connection and try again.");
+    } finally {
+      setChecking(false);
     }
+  }, [apiUrl]);
 
-    const allEnabled = status.pgstat && status.hypopg;
-    const pgstatOnly = status.pgstat && !status.hypopg;
+  useEffect(() => {
+    void checkExtensions();
+  }, [checkExtensions]);
 
-    if (allEnabled) {
-        return (
-            <div className="w-full max-w-md mx-auto bg-white rounded-xl shadow-lg border border-slate-200 p-8 text-center">
-                <div className="w-12 h-12 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <CheckCircle2 className="w-6 h-6" />
-                </div>
-                <h3 className="text-xl font-bold text-slate-800">Ready to Optimize!</h3>
-                <p className="text-slate-500 mt-2 mb-4">
-                    All extensions are active.
-                </p>
-                <div className="flex gap-2 justify-center mb-6">
-                    <span className="px-2 py-1 bg-green-100 text-green-700 rounded text-xs font-medium">pg_stat_statements ✓</span>
-                    <span className="px-2 py-1 bg-green-100 text-green-700 rounded text-xs font-medium">HypoPG ✓</span>
-                </div>
-                <button
-                    onClick={onComplete}
-                    className="w-full py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium flex items-center justify-center gap-2"
-                >
-                    Go to Dashboard
-                    <ArrowRight className="w-4 h-4" />
+  async function enable(name: string) {
+    setEnabling(name);
+    setError(null);
+    try {
+      const res = await fetch(`${apiUrl}/api/connection/extension/enable/${name}`, { method: "POST" });
+      if (!res.ok) {
+        setError(`Could not enable ${name} with this role. Run the SQL below as an administrator, then re-check.`);
+        return;
+      }
+      await checkExtensions();
+    } catch {
+      setError("Could not reach OptiSchema. Check the connection and try again.");
+    } finally {
+      setEnabling(null);
+    }
+  }
+
+  const ext = (name: string) => readiness?.extensions.find(e => e.name === name);
+  const stats = ext("pg_stat_statements");
+  const hypo = ext("hypopg");
+  const access = readiness?.access;
+  const active = (e?: ExtensionDetail) => !!e && e.enabled && !e.preload_missing && e.readable !== false;
+  const statsReady = active(stats);
+  const statsSql = sqlIn(stats?.remediation) ?? (stats && !stats.enabled && stats.available && !stats.preload_missing ? "CREATE EXTENSION pg_stat_statements;" : null);
+  const hypoSql = sqlIn(hypo?.remediation);
+
+  const enableButton = (e?: ExtensionDetail) =>
+    e && !e.enabled && !observationOnly && e.available && !e.preload_missing ? (
+      <button type="button" disabled={enabling !== null} onClick={() => enable(e.name)} className="wb-link mt-1 block font-medium disabled:opacity-60">
+        {enabling === e.name ? "Enabling…" : `Enable ${e.name}`}
+      </button>
+    ) : null;
+
+  return (
+    <section className="wb-surface overflow-hidden" aria-busy={checking}>
+      <div className="wb-rule flex items-start justify-between gap-3 border-b px-4 py-4 sm:px-5">
+        <div className="min-w-0">
+          <h2 className="text-base font-semibold tracking-tight">Check what this database exposes</h2>
+          <p className="wb-muted mt-1 truncate font-mono text-xs">
+            {access ? `${access.database} · ${access.role} · PostgreSQL ${access.server_version}` : "Reading server settings…"}
+          </p>
+          {redirectedFrom && access && (
+            <p className="wb-muted mt-2 text-[13px]">
+              Connected to <code className="wb-mono">{access.database}</code> instead of{" "}
+              <code className="wb-mono">{redirectedFrom.from}</code>: {formatShare(redirectedFrom.share)} of this server's statement time runs there.{" "}
+              {!observationOnly && (
+                <button type="button" disabled={switchingBack} onClick={() => switchBack(redirectedFrom.from)} className="wb-link font-medium disabled:opacity-60">
+                  Use {redirectedFrom.from}
                 </button>
-                {onBack && (
-                    <button
-                        onClick={onBack}
-                        className="w-full py-2.5 mt-3 bg-white text-slate-600 border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors font-medium"
-                    >
-                        Use a different connection
-                    </button>
-                )}
-            </div>
-        );
-    }
+              )}
+            </p>
+          )}
+        </div>
+        <button type="button" disabled={checking || enabling !== null} onClick={checkExtensions} className="wb-link shrink-0 text-[13px] font-medium disabled:opacity-60">
+          {checking ? <Loader2 className="size-4 animate-spin" aria-label="Checking" /> : "Re-check"}
+        </button>
+      </div>
 
-    return (
-        <div className="w-full max-w-md mx-auto bg-white rounded-xl shadow-lg border border-slate-200 p-8">
-            <div className="text-center mb-6">
-                <div className="w-12 h-12 bg-yellow-100 text-yellow-600 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <Database className="w-6 h-6" />
-                </div>
-                <h3 className="text-xl font-bold text-slate-800">Extensions Required</h3>
-                <p className="text-slate-500 mt-2">
-                    OptiSchema works best with these PostgreSQL extensions.
-                </p>
-            </div>
+      <div className="px-4 sm:px-5">
+        {checking && !readiness ? (
+          <div role="status" className="space-y-3 py-4"><span className="sr-only">Checking the database</span>
+            {[0, 1, 2].map(i => <div key={i} className="flex gap-3"><div className="wb-skeleton size-5 rounded-full" /><div className="wb-skeleton h-4 flex-1" /></div>)}
+          </div>
+        ) : readiness && (
+          <ul className="divide-y divide-[var(--wb-border)]">
+            <Row state={statsReady ? "pass" : "fail"} title="Statement statistics" tag="required">
+              {statsReady
+                ? <>Reading <code className="wb-mono">pg_stat_statements</code>. Monitor and tracking will work.</>
+                : <>
+                  {stats?.remediation ?? <>OptiSchema ranks queries from <code className="wb-mono">pg_stat_statements</code>.</>}
+                  {enableButton(stats)}
+                  {statsSql && <CopySql sql={statsSql} />}
+                  {stats?.preload_missing && stats.remediation?.includes("postgresql.conf") && <CopySql sql="ALTER SYSTEM SET shared_preload_libraries = 'pg_stat_statements';  -- then restart" />}
+                </>}
+            </Row>
 
-            {/* Extension Status Cards */}
-            <div className="space-y-4 mb-6">
-                {/* pg_stat_statements */}
-                <div className={`p-4 rounded-lg border ${status.pgstat ? 'bg-green-50 border-green-200' : 'bg-slate-50 border-slate-200'}`}>
-                    <div className="flex items-start justify-between">
-                        <div className="flex-1">
-                            <p className={`font-medium ${status.pgstat ? 'text-green-800' : 'text-slate-800'}`}>
-                                pg_stat_statements
-                            </p>
-                            <p className="text-xs text-slate-500 mb-2">Query performance tracking</p>
+            {access && <WorkloadRow access={access} onSwitched={checkExtensions} />}
+            {access && <VisibilityRows access={access} />}
 
-                            {/* Show remediation if available */}
-                            {extensions.find(e => e.name === "pg_stat_statements")?.remediation && !status.pgstat && (
-                                <div className="mt-2 text-xs p-2 bg-yellow-50 text-yellow-700 rounded border border-yellow-100">
-                                    <p className="font-semibold">Action Required:</p>
-                                    {extensions.find(e => e.name === "pg_stat_statements")?.remediation}
-                                </div>
-                            )}
-                        </div>
-                        {status.pgstat ? (
-                            <CheckCircle2 className="w-5 h-5 text-green-600 mt-1" />
-                        ) : (
-                            <button
-                                onClick={() => handleEnable("pgstat")}
-                                disabled={enabling === "pgstat" || !!extensions.find(e => e.name === "pg_stat_statements")?.preload_missing}
-                                className="px-3 py-1.5 bg-blue-600 text-white text-sm rounded hover:bg-blue-700 disabled:opacity-50 mt-1"
-                            >
-                                {enabling === "pgstat" ? <Loader2 className="w-4 h-4 animate-spin" /> : "Enable"}
-                            </button>
-                        )}
-                    </div>
-                </div>
-
-                {/* HypoPG */}
-                <div className={`p-4 rounded-lg border ${status.hypopg ? 'bg-green-50 border-green-200' : 'bg-slate-50 border-slate-200'}`}>
-                    <div className="flex items-start justify-between">
-                        <div className="flex-1">
-                            <p className={`font-medium ${status.hypopg ? 'text-green-800' : 'text-slate-800'}`}>
-                                HypoPG
-                            </p>
-                            <p className="text-xs text-slate-500">Index impact simulation</p>
-
-                            {/* Show remediation if available */}
-                            {extensions.find(e => e.name === "hypopg")?.remediation && !status.hypopg && (
-                                <div className="mt-2 text-xs p-2 bg-yellow-50 text-yellow-700 rounded border border-yellow-100">
-                                    <p className="font-semibold">Action Required:</p>
-                                    {extensions.find(e => e.name === "hypopg")?.remediation}
-                                </div>
-                            )}
-                        </div>
-                        {status.hypopg ? (
-                            <CheckCircle2 className="w-5 h-5 text-green-600 mt-1" />
-                        ) : (
-                            <button
-                                onClick={() => handleEnable("hypopg")}
-                                disabled={enabling === "hypopg"}
-                                className="px-3 py-1.5 bg-blue-600 text-white text-sm rounded hover:bg-blue-700 disabled:opacity-50 mt-1"
-                            >
-                                {enabling === "hypopg" ? <Loader2 className="w-4 h-4 animate-spin" /> : "Enable"}
-                            </button>
-                        )}
-                    </div>
-                </div>
-            </div>
-
-            {error && (
-                <div className="p-3 bg-red-50 text-red-600 text-sm rounded mb-4">
-                    {error}
-                </div>
+            {!readiness.target_verified && (
+              <Row state="warn" title="Database identity" tag="for tracking">
+                Tracking cannot tell if this database is later replaced or restored. Run as an administrator:
+                <CopySql sql={`GRANT EXECUTE ON FUNCTION pg_catalog.pg_control_system() TO "${(access?.role ?? "monitor_role").replace(/"/g, `""`)}";`} />
+              </Row>
             )}
 
-            <div className="space-y-3">
-                {pgstatOnly && (
-                    <button
-                        onClick={onComplete}
-                        className="w-full py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium flex items-center justify-center gap-2"
-                    >
-                        Continue Without HypoPG
-                        <ArrowRight className="w-4 h-4" />
-                    </button>
-                )}
-                <button
-                    onClick={checkExtensions}
-                    className="w-full py-2.5 bg-white text-slate-600 border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors font-medium"
-                >
-                    Check Again
-                </button>
-                {onBack && (
-                    <button
-                        onClick={onBack}
-                        className="w-full py-2.5 bg-white text-slate-600 border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors font-medium"
-                    >
-                        Enter new database credentials
-                    </button>
-                )}
-            </div>
-        </div>
-    );
+            <Row state={active(hypo) ? "pass" : "off"} title="Index simulation" tag="optional">
+              {active(hypo)
+                ? <>Can test an index with <code className="wb-mono">hypopg</code> before you create it.</>
+                : <>
+                  Without it, suggested indexes are shown unverified instead of tested against the planner.
+                  {hypo && !hypo.available && <> The <code className="wb-mono">hypopg</code> package is not installed on this server. It needs no restart and reads no table data.</>}
+                  {enableButton(hypo)}
+                  {hypoSql && <CopySql sql={hypoSql} />}
+                </>}
+            </Row>
+          </ul>
+        )}
+        {error && <p role="alert" className="pb-3 text-[13px] text-[var(--wb-negative)]">{error}</p>}
+      </div>
+
+      <div className="wb-rule flex flex-wrap items-center gap-x-4 gap-y-2 border-t px-4 py-3 sm:px-5">
+        <Link to="/dashboard" className={statsReady ? "wb-primary h-9" : "wb-control h-9"}>
+          {statsReady || !readiness ? "Open Monitor" : "Open Monitor anyway"} <ArrowRight className="size-4" aria-hidden="true" />
+        </Link>
+        {onBack && <button type="button" className="wb-link text-[13px]" onClick={onBack}>Use a different database</button>}
+      </div>
+    </section>
+  );
 }

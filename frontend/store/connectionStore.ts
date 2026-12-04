@@ -1,8 +1,21 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+if (typeof window !== 'undefined') {
+    window.localStorage.removeItem('optischema-connection-storage');
+    window.localStorage.removeItem('optischema_connection');
+}
 
 interface ConnectionState {
     isConnected: boolean;
+    observationOnly: boolean;
+    outcomeDemo: boolean;
+    /** OptiSchema's backend runs in a container, so `localhost` there is not this machine. */
+    inContainer: boolean;
+    /** Database the live connection uses; the sidebar re-reads its label when this changes. */
+    database: string | null;
+    host: string | null;
+    savedConnectionId: number | null;
+    /** Set when OptiSchema moved a "postgres" connection to the database where the workload runs. */
+    redirectedFrom: { from: string; share: number } | null;
     connectionString: string | null;
     connectionStatus: 'idle' | 'connecting' | 'connected' | 'error';
     errorMessage: string | null;
@@ -15,56 +28,51 @@ interface ConnectionState {
     disconnect: () => void;
 }
 
-export const useConnectionStore = create<ConnectionState>()(
-    persist(
-        (set, get) => ({
-            isConnected: false,
-            connectionString: null,
-            connectionStatus: 'idle',
-            errorMessage: null,
+export const useConnectionStore = create<ConnectionState>((set) => ({
+    isConnected: false,
+    observationOnly: false,
+    outcomeDemo: false,
+    inContainer: false,
+    database: null,
+    host: null,
+    savedConnectionId: null,
+    redirectedFrom: null,
+    connectionString: null,
+    connectionStatus: 'idle',
+    errorMessage: null,
 
-            setConnected: (connected) => set({ isConnected: connected }),
-            setConnectionString: (connectionString) => set({ connectionString }),
-            setConnectionStatus: (status) => set({ connectionStatus: status }),
-            setErrorMessage: (message) => set({ errorMessage: message }),
+    setConnected: (connected) => set({ isConnected: connected }),
+    setConnectionString: (connectionString) => set({ connectionString }),
+    setConnectionStatus: (connectionStatus) => set({ connectionStatus }),
+    setErrorMessage: (errorMessage) => set({ errorMessage }),
 
-            syncStatus: async () => {
-                try {
-                    const apiUrl = import.meta.env.VITE_API_URL || "";
-                    const res = await fetch(`${apiUrl}/api/connection/status`);
-                    if (res.ok) {
-                        const data = await res.json();
-                        if (data.connected) {
-                            set({
-                                isConnected: true,
-                                connectionStatus: 'connected',
-                                // If backend has a connection string, update it if not set
-                                connectionString: get().connectionString || data.current_config?.connection_string || null
-                            });
-                        } else {
-                            set({ isConnected: false, connectionStatus: 'idle' });
-                        }
-                    }
-                } catch (e) {
-                    console.error("Failed to sync connection status:", e);
-                }
-            },
-
-            disconnect: () => set({
-                isConnected: false,
-                connectionString: null,
-                connectionStatus: 'idle',
-                errorMessage: null
-            }),
-        }),
-        {
-            name: 'optischema-connection-storage',
-            partialize: (state) => ({
-                // Only persist connection string if needed, but maybe safer not to?
-                // Let's persist it for convenience as requested in "Slim" vision (local-first)
-                connectionString: state.connectionString,
-                isConnected: state.isConnected
-            }),
+    syncStatus: async () => {
+        try {
+            const apiUrl = import.meta.env.VITE_API_URL || "";
+            const res = await fetch(apiUrl + "/api/connection/status");
+            if (res.ok) {
+                const data = await res.json();
+                set({
+                    isConnected: data.connected,
+                    connectionStatus: data.connected ? 'connected' : 'idle',
+                    observationOnly: Boolean(data.observation_only),
+                    outcomeDemo: Boolean(data.outcome_demo),
+                    inContainer: Boolean(data.in_container),
+                    database: data.current_config?.database ?? null,
+                    host: data.current_config?.host ?? null,
+                    savedConnectionId: data.saved_connection_id ?? null,
+                    redirectedFrom: data.redirected_from ?? null,
+                });
+            }
+        } catch {
+            set({ isConnected: false, connectionStatus: 'idle' });
         }
-    )
-);
+    },
+
+    disconnect: () => set({
+        isConnected: false,
+        connectionString: null,
+        connectionStatus: 'idle',
+        errorMessage: null
+    })
+}));

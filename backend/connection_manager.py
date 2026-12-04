@@ -3,25 +3,92 @@ Database connection manager for OptiSchema Slim.
 Handles the single active database connection.
 """
 
+import asyncio
 import logging
+import os
+import socket
+import ssl
 import asyncpg
 from asyncpg import Pool, Connection
 from typing import Optional, Dict, Any, Tuple
 from urllib.parse import urlparse, parse_qs
 
-from storage import get_setting, set_setting
 
 logger = logging.getLogger(__name__)
+
+LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
+
+
+def with_database(connection_string: str, database: str) -> str:
+    """The same connection URL pointed at another database; query parameters are kept."""
+    from urllib.parse import quote, urlsplit, urlunsplit
+    return urlunsplit(urlsplit(connection_string)._replace(path="/" + quote(database, safe="")))
+
+
+def running_in_container() -> bool:
+    """True when OptiSchema itself runs in a container, where localhost is the container."""
+    return os.path.exists("/.dockerenv") or os.path.exists("/run/.containerenv")
+
+async def read_target_id(conn):
+    """Identify the PostgreSQL cluster and database using catalog values."""
+    try:
+        return await conn.fetchval("""
+            SELECT 'pg:' || control.system_identifier || ':' || db.oid
+            FROM pg_catalog.pg_control_system() AS control
+            CROSS JOIN pg_catalog.pg_database AS db
+            WHERE db.datname = current_database()
+        """)
+    except (asyncpg.InsufficientPrivilegeError, asyncpg.UndefinedFunctionError):
+        return None
+
 
 class ConnectionManager:
     """Manages the single active database connection."""
     
     def __init__(self):
+        self._lock = asyncio.Lock()
         self._pool: Optional[Pool] = None
         self._config: Optional[Dict[str, Any]] = None
         self._pg_version: Optional[int] = None  # Cached PostgreSQL version number
-        
-    async def connect(self, connection_string: str) -> Tuple[bool, Optional[str]]:
+        # Set when a "postgres" connection was moved to the database where the workload runs.
+        self.redirected_from: Optional[Dict[str, Any]] = None
+
+    async def connect(self, connection_string: str, prefer_workload: bool = False) -> Tuple[bool, Optional[str]]:
+        """Connect; with prefer_workload, a connection to the default "postgres" database moves
+        to the database where this server's statement time is, all under one lock."""
+        async with self._lock:
+            self.redirected_from = None
+            ok, error = await self._connect(connection_string)
+            if ok and prefer_workload:
+                await self._move_to_workload_database()
+            return ok, error
+
+    async def switch_database(self, database: str) -> Tuple[bool, Optional[str]]:
+        """Same server and credentials, another database. The current connection stays on failure."""
+        async with self._lock:
+            if not self._config:
+                return False, "Connect a database first."
+            ok, error = await self._connect(with_database(self._config["connection_string"], database))
+            if ok:
+                self.redirected_from = None
+            return ok, error
+
+    async def _move_to_workload_database(self) -> None:
+        if self._config.get("database") != "postgres":
+            return
+        from services.metric_service import busiest_other_database
+        try:
+            async with self._pool.acquire() as conn:
+                target = await busiest_other_database(conn)
+        except Exception:
+            return
+        if not target:
+            return
+        ok, _ = await self._connect(with_database(self._config["connection_string"], target["database"]))
+        if ok:
+            self.redirected_from = {"from": "postgres", "share": target["share"]}
+
+    async def _connect(self, connection_string: str) -> Tuple[bool, Optional[str]]:
         """
         Connect to a database using a connection string.
         
@@ -31,21 +98,31 @@ class ConnectionManager:
         Returns:
             Tuple of (success: bool, error_message: Optional[str])
         """
+        pool = None
+        target_id = None
+
+        async def verify_pool_member(conn):
+            nonlocal target_id
+            observed_id = await read_target_id(conn)
+            if target_id is None:
+                target_id = observed_id
+            elif observed_id != target_id:
+                raise asyncpg.PostgresConnectionError("PostgreSQL target changed. Reconnect to continue.")
+
         try:
             # Parse connection string (basic validation)
             # asyncpg handles parsing well, but we might want to extract components for UI
             # For now, we just pass it to asyncpg
             
-            # Close existing pool if any
-            if self._pool:
-                await self._pool.close()
-                self._pool = None
-            
+            # The current pool keeps serving until the new one is proven; then it is swapped out.
+            pg_version = None
             # Create new pool
             pool = await asyncpg.create_pool(
                 connection_string,
+                init=verify_pool_member,
                 min_size=2,
                 max_size=10,
+                timeout=15,
                 command_timeout=60,
                 server_settings={
                     'application_name': 'optischema_slim',
@@ -59,8 +136,8 @@ class ConnectionManager:
                 try:
                     version_num = await conn.fetchval("SHOW server_version_num")
                     if version_num:
-                        self._pg_version = int(version_num)
-                        logger.info(f"Detected PostgreSQL version: {self._pg_version}")
+                        pg_version = int(version_num)
+                        logger.info(f"Detected PostgreSQL version: {pg_version}")
                     else:
                         # Fallback: try to parse from version string
                         version_str = await conn.fetchval("SELECT version()")
@@ -69,38 +146,16 @@ class ConnectionManager:
                             match = re.search(r'PostgreSQL (\d+)\.(\d+)', version_str)
                             if match:
                                 major, minor = int(match.group(1)), int(match.group(2))
-                                self._pg_version = major * 10000 + minor * 100
-                                logger.info(f"Detected PostgreSQL version (parsed): {self._pg_version}")
+                                pg_version = major * 10000 + minor * 100
+                                logger.info(f"Detected PostgreSQL version (parsed): {pg_version}")
                 except Exception as e:
                     logger.warning(f"Could not detect PostgreSQL version: {e}")
 
                 # Conservative default if all detection methods failed
-                if self._pg_version is None:
-                    self._pg_version = 120000  # Default to PG12 syntax (safest)
+                if pg_version is None:
+                    pg_version = 120000  # Default to PG12 syntax (safest)
                     logger.warning("Could not detect PostgreSQL version, defaulting to 12 (120000)")
                 
-                # Check for pg_stat_statements
-                extension_exists = await conn.fetchval(
-                    "SELECT EXISTS(SELECT 1 FROM pg_available_extensions WHERE name = 'pg_stat_statements')"
-                )
-                
-                if not extension_exists:
-                    logger.warning("pg_stat_statements extension not available on target DB")
-                    # We might still allow connection but warn user? 
-                    # For now, let's proceed but log warning.
-                
-                # Check if enabled
-                if extension_exists:
-                    extension_enabled = await conn.fetchval(
-                        "SELECT EXISTS(SELECT 1 FROM pg_extension WHERE extname = 'pg_stat_statements')"
-                    )
-                    if not extension_enabled:
-                        try:
-                            await conn.execute("CREATE EXTENSION IF NOT EXISTS pg_stat_statements")
-                            logger.info("Enabled pg_stat_statements extension")
-                        except Exception as e:
-                            logger.warning(f"Could not enable pg_stat_statements: {e}")
-
             # Parse connection string to extract components for UI display
             # Keep the original hostname from connection string for UI/saving
             parsed_config = self._parse_connection_string(connection_string)
@@ -133,37 +188,49 @@ class ConnectionManager:
             parsed_config['host'] = original_host
             parsed_config['port'] = original_port
             
-            self._pool = pool
+            previous_pool, self._pool, self._pg_version = self._pool, pool, pg_version
+            if previous_pool:
+                await previous_pool.close()
             self._config = {
+                "target_id": target_id,
                 'connection_string': connection_string,
                 **parsed_config
             }
-            
-            # Save to storage
-            await set_setting('active_connection', connection_string)
             
             logger.info("Successfully connected to database")
             return True, None
             
         except Exception as e:
-            error_msg = str(e)
-            logger.error(f"Failed to connect to database: {e}")
+            if pool is not None:
+                pool.terminate()
+            if isinstance(e, asyncpg.InvalidPasswordError):
+                error_msg = "PostgreSQL rejected the credentials. Check the user and password."
+            elif isinstance(e, asyncpg.InvalidCatalogNameError):
+                error_msg = "The database does not exist on that server. Check its name."
+            elif isinstance(e, ssl.SSLError):
+                error_msg = "TLS negotiation failed. Check the server certificate and connection TLS settings."
+            elif isinstance(e, socket.gaierror):
+                error_msg = "The OptiSchema server could not resolve that hostname. Check the host and DNS."
+            elif isinstance(e, TimeoutError):
+                error_msg = "The connection timed out. Check the port, firewall and network route from OptiSchema."
+            elif isinstance(e, OSError):
+                host = urlparse(connection_string).hostname or ""
+                if running_in_container() and host in LOOPBACK_HOSTS:
+                    error_msg = ("OptiSchema runs in a container, so localhost is the container itself. "
+                                 "Use host.docker.internal to reach a database on your machine.")
+                else:
+                    error_msg = "The OptiSchema server could not reach PostgreSQL. Check the host, port and network route."
+            else:
+                error_msg = "Connection failed. Check the host, port, credentials and TLS settings."
+            logger.error("Failed to connect to database (%s)", type(e).__name__)
             return False, error_msg
 
     async def get_pool(self) -> Optional[Pool]:
         """Get the current connection pool."""
-        if self._pool:
-            return self._pool
-            
-        # Try to load from storage
-        connection_string = await get_setting('active_connection')
-        if connection_string:
-            logger.info("Restoring connection from storage...")
-            success, _ = await self.connect(connection_string)
-            if success:
-                return self._pool
-        
-        return None
+        return self._pool
+
+    def current_pool(self) -> Optional[Pool]:
+        return self._pool
 
     async def get_connection(self) -> Optional[Connection]:
         """Get a connection from the pool."""
@@ -173,19 +240,15 @@ class ConnectionManager:
         return None
 
     async def disconnect(self):
-        """Disconnect from the current database."""
-        if self._pool:
-            await self._pool.close()
+        async with self._lock:
+            if self._pool:
+                await self._pool.close()
             self._pool = None
-        
-        # Clear cached version on disconnect
-        self._pg_version = None
-        
-        # We might want to clear the setting too, or keep it for next restart?
-        # Let's keep it in storage, but clear memory.
-        # await set_setting('active_connection', None) 
+            self._config = None
+            self._pg_version = None
+            self.redirected_from = None
         logger.info("Disconnected from database")
-    
+
     def get_pg_version(self) -> Optional[int]:
         """Get cached PostgreSQL version number."""
         return self._pg_version
@@ -238,12 +301,15 @@ class ConnectionManager:
             # Check for SSL in query parameters
             if parsed.query:
                 query_params = parse_qs(parsed.query)
+                for key in ("host", "port"):
+                    if query_params.get(key):
+                        config[key] = query_params[key][-1]
                 if 'sslmode' in query_params:
                     sslmode = query_params['sslmode'][0].lower()
                     config['ssl'] = sslmode in ('require', 'prefer', 'allow')
             
         except Exception as e:
-            logger.warning(f"Could not parse connection string: {e}")
+            logger.warning("Could not parse connection settings")
             # Return defaults if parsing fails
         
         return config

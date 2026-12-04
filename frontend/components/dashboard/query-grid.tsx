@@ -1,10 +1,15 @@
 "use client";
 
-import { useAppStore } from "@/store/appStore";
-import { Database, Search, ArrowUpDown, ChevronRight } from "lucide-react";
-import { useState } from "react";
+import { Database, SearchX, ArrowDown, ArrowUp, Check, Plus } from "lucide-react";
+import { useMemo, useState } from "react";
+import { exactMs, formatCount, formatDuration } from "@/lib/format";
+import { Link } from "react-router-dom";
+
+import { trackingKey } from "@/lib/tracking";
 
 interface QueryMetric {
+    userid?: number;
+    toplevel?: boolean | null;
     queryid: string;
     query: string;
     calls: number;
@@ -17,10 +22,12 @@ interface QueryMetric {
 
 interface QueryGridProps {
     metrics: QueryMetric[];
+    trackedKeys: Set<string>;
+    onTrack: (query: QueryMetric) => void;
     totalDbTime: number;
     loading: boolean;
     isConnected: boolean;
-    onRowClick: (queryId: string) => void;
+    onRowClick: (query: QueryMetric, trigger?: HTMLElement) => void;
 }
 
 type SortField = "total_time" | "mean_time" | "calls" | "rows";
@@ -32,19 +39,20 @@ export function QueryGrid({
     loading,
     isConnected,
     onRowClick,
+    onTrack,
+    trackedKeys,
 }: QueryGridProps) {
-    const { theme } = useAppStore();
-    const isDark = theme === "dark";
-
     const [sortField, setSortField] = useState<SortField>("total_time");
     const [sortDir, setSortDir] = useState<SortDir>("desc");
 
     // Sort metrics
-    const sortedMetrics = [...metrics].sort((a, b) => {
+    const sortedMetrics = useMemo(() => [...metrics].sort((a, b) => {
         const aVal = a[sortField];
         const bVal = b[sortField];
         return sortDir === "desc" ? bVal - aVal : aVal - bVal;
-    });
+    }), [metrics, sortField, sortDir]);
+    // Bars are scaled to the costliest query so small shares stay visible and comparable.
+    const maxShare = useMemo(() => Math.max(0, ...metrics.map(m => m.total_time)), [metrics]);
 
     const handleSort = (field: SortField) => {
         if (sortField === field) {
@@ -55,165 +63,109 @@ export function QueryGrid({
         }
     };
 
-    // Highlight SQL keywords
-    const highlightSQL = (sql: string) => {
-        const keywords = ["SELECT", "FROM", "WHERE", "JOIN", "LEFT", "RIGHT", "INNER", "ON", "AND", "OR", "ORDER BY", "GROUP BY", "LIMIT", "INSERT", "UPDATE", "DELETE"];
-        let highlighted = sql;
-        keywords.forEach(kw => {
-            const regex = new RegExp(`\\b${kw}\\b`, "gi");
-            highlighted = highlighted.replace(regex, `<span class="text-blue-500 font-semibold">${kw}</span>`);
-        });
-        return highlighted;
-    };
-
     if (!isConnected) {
         return (
-            <div className={`rounded-xl border p-12 text-center ${isDark ? "bg-slate-800 border-slate-700" : "bg-white border-slate-200"
-                }`}>
-                <Database className={`w-12 h-12 mx-auto mb-4 ${isDark ? "text-slate-600" : "text-slate-300"}`} />
-                <p className={isDark ? "text-slate-400" : "text-slate-500"}>
-                    Connect to a database to view query metrics
-                </p>
-            </div>
-        );
-    }
-
-    if (loading && metrics.length === 0) {
-        return (
-            <div className={`rounded-xl border p-12 ${isDark ? "bg-slate-800 border-slate-700" : "bg-white border-slate-200"
-                }`}>
-                <div className="flex items-center justify-center gap-3">
-                    <div className="w-5 h-5 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
-                    <span className={isDark ? "text-slate-400" : "text-slate-500"}>Loading metrics...</span>
-                </div>
+            <div className="wb-surface flex flex-col items-center px-6 py-14 text-center">
+                <Database className="wb-faint mb-3 size-5" strokeWidth={1.75} aria-hidden="true" />
+                <p className="text-sm font-medium">No database connected</p>
+                <p className="wb-muted mb-4 mt-1 text-[13px]">Query statistics come from pg_stat_statements on the connected database.</p>
+                <Link to="/" className="wb-primary">Connect a database</Link>
             </div>
         );
     }
 
     if (metrics.length === 0) {
+        if (loading) return <SkeletonTable />;
         return (
-            <div className={`rounded-xl border p-12 text-center ${isDark ? "bg-slate-800 border-slate-700" : "bg-white border-slate-200"
-                }`}>
-                <Search className={`w-12 h-12 mx-auto mb-4 ${isDark ? "text-slate-600" : "text-slate-300"}`} />
-                <p className={isDark ? "text-slate-400" : "text-slate-500"}>
-                    No queries found matching your filters
-                </p>
+            <div className="wb-surface flex flex-col items-center px-6 py-12 text-center">
+                <SearchX className="wb-faint mb-3 size-5" strokeWidth={1.75} aria-hidden="true" />
+                <p className="text-sm font-medium">No queries match</p>
+                <p className="wb-muted mt-1 text-[13px]">Clear the search or filters to see the full sample.</p>
             </div>
         );
     }
 
-    const SortableHeader = ({ field, label }: { field: SortField; label: string }) => (
-        <th
-            onClick={() => handleSort(field)}
-            className={`px-4 py-3 text-right cursor-pointer hover:bg-opacity-50 ${sortField === field
-                ? isDark ? "text-blue-400" : "text-blue-600"
-                : ""
-                }`}
-        >
-            <div className="flex items-center justify-end gap-1">
-                {label}
-                <ArrowUpDown className="w-3 h-3" />
-            </div>
-        </th>
-    );
+    const renderSortHeader = (field: SortField, label: string) => {
+        const active = sortField === field;
+        const Arrow = active && sortDir === "asc" ? ArrowUp : ArrowDown;
+        return (
+            <th scope="col"
+                aria-sort={active ? (sortDir === "desc" ? "descending" : "ascending") : undefined}
+                className="whitespace-nowrap px-3 py-2.5 text-right">
+                <button type="button" onClick={() => handleSort(field)}
+                    className={`group inline-flex items-center justify-end gap-1 rounded uppercase hover:text-[var(--wb-text)] ${active ? "text-[var(--wb-text)]" : ""}`}>
+                    {label}
+                    <Arrow className={`size-3 shrink-0 transition-opacity ${active ? "opacity-100" : "opacity-0 group-hover:opacity-50"}`} aria-hidden="true" />
+                </button>
+            </th>
+        );
+    };
 
     return (
-        <div className={`rounded-xl border overflow-hidden ${isDark ? "bg-slate-800 border-slate-700" : "bg-white border-slate-200"
-            }`}>
-            <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                    <thead className={isDark ? "bg-slate-900" : "bg-slate-50"}>
-                        <tr className={`text-[10px] uppercase tracking-widest font-bold ${isDark ? "text-slate-500 border-b border-slate-700" : "text-slate-400 border-b border-slate-100"
-                            }`}>
-                            <th className="px-6 py-4 text-left">Query Source</th>
-                            <th className="px-6 py-4 text-center w-16">Health</th>
-                            <th className="px-6 py-4 text-left w-48">Resource Impact (%)</th>
-                            <SortableHeader field="calls" label="Calls" />
-                            <SortableHeader field="mean_time" label="Latency" />
-                            <SortableHeader field="total_time" label="Total Time" />
-                            <th className="px-6 py-4 w-8"></th>
+        <div className="wb-surface overflow-hidden">
+            <div className="wb-scroll max-h-[calc(100dvh-19rem)] min-h-64 overflow-auto" role="region" aria-label="Query metrics table" tabIndex={0}>
+                <table className="wb-data-table w-full min-w-[760px] text-[13px]">
+                    <thead className="sticky top-0 z-20">
+                        <tr>
+                            <th scope="col" className="w-10 px-3 py-2.5 text-right"><span className="sr-only">Rank</span>#</th>
+                            <th scope="col" className="px-3 py-2.5 text-left">Query</th>
+                            <th scope="col" className="w-44 px-3 py-2.5 text-left" title="Share of the sample's total execution time">Time share</th>
+                            {renderSortHeader("total_time", "Total")}
+                            {renderSortHeader("mean_time", "Mean")}
+                            {renderSortHeader("calls", "Calls")}
+                            <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-right" title="Shared buffer cache hit ratio">Cache hit</th>
+                            <th scope="col" className="wb-sticky sticky right-0 z-10 w-28 whitespace-nowrap px-3 py-2.5 text-right"><span className="sr-only">Tracking</span></th>
                         </tr>
                     </thead>
-                    <tbody className={`divide-y ${isDark ? "divide-slate-700/50" : "divide-slate-100"}`}>
-                        {sortedMetrics.map((m, idx) => {
-                            const impactPercent = totalDbTime > 0
-                                ? (m.total_time / totalDbTime) * 100
-                                : 0;
+                    <tbody>
+                        {sortedMetrics.map((m, index) => {
+                            const impactPercent = totalDbTime > 0 ? (m.total_time / totalDbTime) * 100 : null;
+                            const hits = m.shared_blks_hit ?? 0;
+                            const accesses = hits + (m.shared_blks_read ?? 0);
+                            const hitRatio = accesses > 0 ? hits / accesses * 100 : null;
+                            const key = trackingKey(m);
+                            const tracking = trackedKeys.has(key);
+                            const slow = m.mean_time > 500;
 
                             return (
-                                <tr
-                                    key={`${m.queryid}-${idx}`}
-                                    onClick={() => onRowClick(m.queryid)}
-                                    className={`group cursor-pointer transition-all duration-150 ${isDark
-                                        ? "hover:bg-slate-700/50"
-                                        : "hover:bg-blue-50/40"
-                                        }`}
-                                >
-                                    <td className="px-6 py-5">
-                                        <div
-                                            className={`font-mono text-[11px] truncate max-w-lg ${isDark ? "text-slate-200" : "text-slate-800"
-                                                }`}
-                                            dangerouslySetInnerHTML={{
-                                                __html: highlightSQL(m.query.substring(0, 100) + (m.query.length > 100 ? "..." : ""))
-                                            }}
-                                        />
+                                <tr key={key} className="group cursor-pointer"
+                                    onClick={event => onRowClick(m, event.currentTarget.querySelector("button") ?? undefined)}>
+                                    <td className="wb-faint px-3 py-2 text-right font-mono text-2xs tabular-nums">{index + 1}</td>
+                                    <td className="max-w-72 px-3 py-2 lg:max-w-md 2xl:max-w-2xl">
+                                        <button type="button" title={m.query.slice(0, 600)}
+                                            className="block w-full truncate text-left font-mono text-xs text-[var(--wb-text)] group-hover:text-[var(--wb-accent-text)]"
+                                            onClick={event => {
+                                                event.stopPropagation();
+                                                onRowClick(m, event.currentTarget);
+                                            }}>
+                                            <SqlPreview sql={m.query} />
+                                        </button>
                                     </td>
-                                    <td className="px-6 py-5">
-                                        {(() => {
-                                            const hits = m.shared_blks_hit || 0;
-                                            const reads = m.shared_blks_read || 0;
-                                            const total = hits + reads;
-                                            const ratio = total > 0 ? (hits / total) * 100 : 0;
-
-                                            let color = "bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.5)]";
-                                            if (ratio > 99) color = "bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.3)]";
-                                            else if (ratio > 90) color = "bg-yellow-500 shadow-[0_0_8px_rgba(234,179,8,0.3)]";
-
-                                            return (
-                                                <div className="flex justify-center" title={`Cache Hit Ratio: ${ratio.toFixed(1)}%`}>
-                                                    <div className={`w-2 h-2 rounded-full ${color}`} />
+                                    <td className="px-3 py-2">
+                                        {impactPercent == null ? <abbr className="wb-faint text-xs" title="No time recorded in the query sample">–</abbr> :
+                                            <div className="flex items-center gap-2.5">
+                                                <div className="wb-heat-track h-1.5 w-24 shrink-0 overflow-hidden rounded-full" aria-hidden="true">
+                                                    <div className="wb-heat-fill h-full rounded-full" style={{width: `${maxShare > 0 ? Math.max(2, m.total_time / maxShare * 100) : 0}%`}} />
                                                 </div>
-                                            );
-                                        })()}
+                                                <span className="font-mono text-xs tabular-nums">{impactPercent < 0.1 ? "<0.1" : impactPercent.toFixed(1)}%</span>
+                                            </div>}
                                     </td>
-                                    <td className="px-6 py-5">
-                                        <div className="flex items-center gap-3">
-                                            <div className={`flex-1 h-1.5 rounded-full overflow-hidden ${isDark ? "bg-slate-700" : "bg-slate-100"
-                                                }`}>
-                                                <div
-                                                    className={`h-full rounded-full transition-all duration-1000 ${impactPercent > 20
-                                                        ? "bg-red-500"
-                                                        : impactPercent > 5
-                                                            ? "bg-amber-500"
-                                                            : "bg-blue-500"
-                                                        }`}
-                                                    style={{ width: `${Math.min(impactPercent, 100)}%` }}
-                                                />
-                                            </div>
-                                            <span className={`text-[10px] font-bold min-w-[32px] ${isDark ? "text-slate-400" : "text-slate-500"}`}>
-                                                {impactPercent.toFixed(1)}%
-                                            </span>
-                                        </div>
+                                    <td className="whitespace-nowrap px-3 py-2 text-right font-mono text-xs font-medium tabular-nums" title={exactMs(m.total_time)}>
+                                        {formatDuration(m.total_time)}
                                     </td>
-                                    <td className={`px-6 py-5 text-right tabular-nums text-xs ${isDark ? "text-slate-300" : "text-slate-600"
-                                        }`}>
-                                        {m.calls.toLocaleString()}
+                                    <td className={`whitespace-nowrap px-3 py-2 text-right font-mono text-xs tabular-nums ${slow ? "text-[var(--wb-heat)] font-medium" : ""}`}
+                                        title={slow ? `${exactMs(m.mean_time)} per call. Over the 500 ms slow threshold.` : `${exactMs(m.mean_time)} per call`}>
+                                        {formatDuration(m.mean_time)}
                                     </td>
-                                    <td className={`px-6 py-5 text-right tabular-nums text-xs ${m.mean_time > 500
-                                        ? "text-red-500 font-bold"
-                                        : isDark ? "text-slate-300" : "text-slate-600"
-                                        }`}>
-                                        {m.mean_time.toFixed(1)}ms
+                                    <td className="whitespace-nowrap px-3 py-2 text-right font-mono text-xs tabular-nums" title={m.calls.toLocaleString() + " calls"}>{formatCount(m.calls)}</td>
+                                    <td className={`whitespace-nowrap px-3 py-2 text-right font-mono text-xs tabular-nums ${hitRatio != null && hitRatio < 90 ? "text-[var(--wb-heat)]" : "wb-muted"}`}>
+                                        {hitRatio == null ? <abbr className="wb-faint" title="No shared block accesses recorded">–</abbr> : `${hitRatio.toFixed(1)}%`}
                                     </td>
-                                    <td className={`px-6 py-5 text-right tabular-nums text-xs font-semibold ${isDark ? "text-slate-200" : "text-slate-900"
-                                        }`}>
-                                        {m.total_time.toFixed(0).toLocaleString()}ms
-                                    </td>
-                                    <td className="px-6 py-5">
-                                        <ChevronRight className={`w-4 h-4 transition-all group-hover:translate-x-1 ${isDark
-                                            ? "text-slate-600 group-hover:text-blue-400"
-                                            : "text-slate-300 group-hover:text-blue-600"
-                                            }`} />
+                                    <td className="wb-sticky sticky right-0 whitespace-nowrap px-2 py-1.5 text-right">
+                                        <button type="button" className={`wb-row-action ${tracking ? "wb-row-tracked" : "opacity-60 group-hover:opacity-100 focus-visible:opacity-100"}`} onClick={event => {
+                                            event.stopPropagation();
+                                            onTrack(m);
+                                        }}>{tracking ? <Check className="size-3.5" aria-hidden="true" /> : <Plus className="size-3.5" aria-hidden="true" />}{tracking ? "Tracking" : "Track"}</button>
                                     </td>
                                 </tr>
                             );
@@ -221,6 +173,34 @@ export function QueryGrid({
                     </tbody>
                 </table>
             </div>
+        </div>
+    );
+}
+
+const SQL_KEYWORD = /^(select|insert|update|delete|with|create|alter|drop|begin|commit|set|show|explain|vacuum|analyze|copy|truncate)\b/i;
+
+/** First keyword in the accent so the statement type is scannable down the column. */
+function SqlPreview({sql}: {sql: string}) {
+    const text = sql.replace(/\s+/g, " ").trim().slice(0, 160);
+    const match = text.match(SQL_KEYWORD);
+    if (!match) return <>{text}</>;
+    return <><span className="font-semibold text-[var(--wb-accent-text)]">{match[0].toUpperCase()}</span>{text.slice(match[0].length)}</>;
+}
+
+function SkeletonTable() {
+    return (
+        <div className="wb-surface overflow-hidden" role="status" aria-label="Loading query statistics">
+            <div className="h-9 border-b wb-rule bg-[var(--wb-raised)]" />
+            {Array.from({length: 8}, (_, i) => (
+                <div key={i} className="flex items-center gap-4 border-b px-3 py-3 wb-rule last:border-0">
+                    <div className="wb-skeleton h-3 w-5" />
+                    <div className="wb-skeleton h-3 flex-1" style={{maxWidth: `${60 - i * 4}%`}} />
+                    <div className="wb-skeleton h-1.5 w-24 rounded-full" />
+                    <div className="wb-skeleton h-3 w-14" />
+                    <div className="wb-skeleton h-3 w-12" />
+                    <div className="wb-skeleton h-3 w-10" />
+                </div>
+            ))}
         </div>
     );
 }

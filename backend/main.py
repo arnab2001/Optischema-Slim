@@ -4,6 +4,7 @@ Provides health endpoints, CORS configuration.
 """
 
 import logging
+import os
 import time
 from contextlib import asynccontextmanager
 from datetime import datetime
@@ -44,7 +45,7 @@ async def _decommission_snapshot_loop():
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
+async def _lifespan(app: FastAPI):
     """Application lifespan manager."""
     # Startup
     logger.info("Starting OptiSchema backend...")
@@ -54,7 +55,7 @@ async def lifespan(app: FastAPI):
 
     # Auto-connect if DATABASE_URL is provided (e.g. for Quickstart Demo)
     if settings.database_url:
-        logger.info(f"Auto-connecting to database from environment: {settings.database_url}")
+        logger.info("Connecting to the configured database")
         success, error = await connection_manager.connect(settings.database_url)
         if success:
             logger.info("Successfully auto-connected to target database")
@@ -66,21 +67,37 @@ async def lifespan(app: FastAPI):
 
     # Start background task for decommission snapshots (every 24h)
     import asyncio
+    from services.collector import collection_loop
+    collector = asyncio.create_task(collection_loop())
     snapshot_task = asyncio.create_task(_decommission_snapshot_loop())
 
     logger.info("OptiSchema backend started successfully")
 
-    yield
+    try:
+        yield
+    finally:
 
-    # Shutdown
-    logger.info("Shutting down OptiSchema backend...")
-    snapshot_task.cancel()
+        # Shutdown
+        logger.info("Shutting down OptiSchema backend...")
+        snapshot_task.cancel()
+        collector.cancel()
+        await asyncio.gather(collector, snapshot_task, return_exceptions=True)
 
-    # Close target database connection pool
-    await connection_manager.disconnect()
-    logger.info("Target database connection pool closed")
+        # Close target database connection pool
+        await connection_manager.disconnect()
+        logger.info("Target database connection pool closed")
 
-    logger.info("OptiSchema backend shutdown complete")
+        logger.info("OptiSchema backend shutdown complete")
+
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    from services.collector import collector_ownership
+
+    with collector_ownership():
+        async with _lifespan(app):
+            yield
 
 
 # Create FastAPI application
@@ -93,19 +110,31 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-# Add CORS middleware
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],  # In production, specify actual origins
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+# The bundled UI is same-origin and needs no CORS; only the Vite dev server (or CORS_ORIGINS)
+# may call the API cross-origin.
+ALLOWED_ORIGINS = [o.strip() for o in os.getenv(
+    "CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",") if o.strip()]
+app.add_middleware(CORSMiddleware, allow_origins=ALLOWED_ORIGINS, allow_methods=["*"], allow_headers=["*"])
+
+
+@app.middleware("http")
+async def reject_cross_site_writes(request, call_next):
+    """CORS only hides responses; a page on another site can still fire a bodiless POST such as
+    /api/connection/disconnect. Browsers label those requests, so refuse them. Another port on
+    localhost is "same-site", not "cross-site", so both labels count unless the origin is allowed."""
+    if (request.method not in ("GET", "HEAD", "OPTIONS")
+            and request.headers.get("sec-fetch-site") in ("cross-site", "same-site")
+            and request.headers.get("origin") not in ALLOWED_ORIGINS):
+        return JSONResponse({"detail": "Cross-site requests cannot change OptiSchema."}, status_code=403)
+    return await call_next(request)
+
 
 # Import routers
 from routers import metrics, analysis, connection, settings as settings_router, health, ai_analysis, cart
 
 # Include routers
+from routers import tracking
+app.include_router(tracking.router)
 app.include_router(metrics.router)
 app.include_router(analysis.router)
 app.include_router(connection.router, prefix="/api/connection", tags=["connection"])
@@ -194,9 +223,8 @@ async def http_exception_handler(request, exc):
 # Mount static files for the frontend (All-In-One image support)
 # IMPORTANT: This must be done AFTER all API routes are defined
 from fastapi.staticfiles import StaticFiles
-import os
 
-static_dir = os.path.join(os.path.dirname(__file__), "static")
+static_dir = os.environ.get("OPTISCHEMA_STATIC_DIR", os.path.join(os.path.dirname(__file__), "static"))
 if os.path.exists(static_dir):
     app.mount("/", StaticFiles(directory=static_dir, html=True), name="static")
 
