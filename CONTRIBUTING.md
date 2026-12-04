@@ -1,34 +1,25 @@
-# CONTRIBUTING.md
+# Contributing
 
-Thank you for contributing to OptiSchema! We’re a big, exciting open source project and we’d love to have you contribute! Here’s some resources and guidance to help you get started:
+Thanks for helping. OptiSchema is maintained by one person, so small, focused changes are easiest to review.
 
-[1. Getting Started](#getting-started)
-[2. Issues](#issues)
-[3. Pull Requests](#pull-requests)
+## Get set up
 
-## Getting Started
-
-To ensure a positive and inclusive environment, please read our [code of conduct](https://github.com/arnab2001/.github/blob/main/CODE_OF_CONDUCT.md) before contributing. For help setting up the code in this repo, please follow our [DEVELOPERS.md](https://github.com/arnab2001/optischema-slim/blob/master/DEVELOPERS.md) file.
+Follow [Local development](docs/setup.md#local-development). It covers installing dependencies, running the backend and frontend, and running the tests.
 
 ## Issues
 
-If you find a bug, please create an Issue and we’ll triage it.
+- Search [existing issues](https://github.com/arnab2001/Optischema-Slim/issues) first.
+- For a bug, include what you ran, what you expected, what happened, where OptiSchema runs and where PostgreSQL runs. Leave out passwords and private host names.
 
-- Please search [existing Issues](https://github.com/arnab2001/optischema-slim/issues) before creating a new one.
-- Please include a clear description of the problem along with steps to reproduce it. Exact steps with screenshots and urls really help here.
+## Pull requests
 
-## Pull Requests
+- Link the issue the change addresses.
+- Keep one topic per pull request. Cleanup goes in its own pull request.
+- Before opening it, run the backend tests and the frontend checks:
 
-We actively welcome your Pull Requests! A couple of things to keep in mind before you submit:
+  ```sh
+  cd backend && ./venv/bin/python -m pytest -q tests
+  cd frontend && npx tsc --noEmit -p . && npm run build
+  ```
 
-- If you’re fixing an Issue, make sure someone else hasn’t already created a PR fixing the same issue. Likewise, make sure to link your PR to the related Issue(s).
-- We will always try to accept the first viable PR that resolves the Issue.
-- If you're new, we encourage you to take a look at issues tagged with [good first issue](https://github.com/arnab2001/OptiSchema/labels/good%20first%20issue).
-- Please use the PR message template and provide detailed context for quicker review. PRs without clear problem statements will be closed.
-
-Prior to submitting your PR, please conduct the following pre-flight checks:
-
-- Run `npm run build` locally to ensure that your code builds successfully without having to wait on us to approve Vercel Preview deploys.
-- Ensure that the Prettier tests run successfully on your PR.
-
-Running these before you create the PR will help reduce back and forth with the team.
+- If the change affects reports or tracking, also run `./demo/query-outcome.sh --check` and include its output.

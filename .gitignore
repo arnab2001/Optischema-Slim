@@ -43,6 +43,8 @@ MANIFEST
 !LICENSE
 !CODE_OF_CONDUCT.md
 !CONTRIBUTING.md
+!docs/setup.md
+!docs/connect-database.md
 !docs/product/
 !docs/product/*.md
 .env.prod
@@ -194,3 +196,6 @@ backend/data/*.db-shm
 backend/last_llm_prompt*.txt
 supabase/.temp/
 docs/shield-drafts/
+
+# Claude Code worktrees
+.claude/worktrees/
