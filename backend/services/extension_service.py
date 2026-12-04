@@ -137,23 +137,29 @@ class ExtensionService:
         pool = await connection_manager.get_pool()
         if not pool:
             return None
-        async with pool.acquire() as conn:
-            row = await conn.fetchrow("""
-                SELECT current_setting('server_version') AS server_version,
-                       current_database() AS database,
-                       current_user AS role,
-                       (SELECT rolsuper FROM pg_roles WHERE rolname = current_user)
-                         OR pg_has_role(current_user, 'pg_read_all_stats', 'member') AS reads_all_stats
-            """)
-            gap = await measure_visibility(conn)
+        try:
+            async with pool.acquire() as conn:
+                row, gap = await self._access_row(conn), await measure_visibility(conn)
+        except Exception as e:  # a dead pool reads as "unknown access", not a failed check
+            logger.warning("Access check failed (%s)", type(e).__name__)
+            return None
         return {
             "hidden": gap,
             "server_version": row["server_version"].split(" ")[0],
             "database": row["database"],
             "role": row["role"],
             "reads_all_stats": bool(row["reads_all_stats"]),
-            "grant_sql": None if row["reads_all_stats"] else f'GRANT pg_read_all_stats TO "{row["role"]}";',
         }
+
+    @staticmethod
+    async def _access_row(conn):
+        return await conn.fetchrow("""
+                SELECT current_setting('server_version') AS server_version,
+                       current_database() AS database,
+                       current_user AS role,
+                       (SELECT rolsuper FROM pg_roles WHERE rolname = current_user)
+                         OR pg_has_role(current_user, 'pg_read_all_stats', 'member') AS reads_all_stats
+            """)
 
     async def enable_extension(self, name: str) -> Dict[str, Any]:
         """Attempt to enable a specific extension with smart error handling."""

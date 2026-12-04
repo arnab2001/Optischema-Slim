@@ -129,7 +129,7 @@ class AnalysisOrchestrator:
             if simulation.get("verification_status") == "advisory":
                 result["verification_status"] = "advisory"
                 result["message"] = simulation.get("message")
-            elif simulation.get("can_simulate") is False:
+            elif simulation.get("reason") == "hypopg_missing":
                 # Nothing was tested, so nothing failed: the index is untested, not rejected.
                 result["verification_status"] = "unverified"
                 result["message"] = "Not tested: install hypopg on this server to check the index against the planner."

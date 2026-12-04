@@ -5,7 +5,7 @@ Handles database connection management.
 
 import logging
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Optional, Dict, Any
 
 from config import settings
@@ -31,7 +31,7 @@ class ConnectionResponse(BaseModel):
     message: str
 
 class DatabaseSwitchRequest(BaseModel):
-    database: str
+    database: str = Field(min_length=1, max_length=63)
 
 class SaveConnectionRequest(BaseModel):
     name: str
@@ -42,41 +42,6 @@ class SaveConnectionRequest(BaseModel):
     password: str
     ssl: bool = False
 
-# Every server has a "postgres" database, so it is what people type when they don't know
-# the app's database name. Set when a connection was moved to the busier database, so the
-# UI can say so and offer the way back.
-_redirect: Dict[str, Any] = {}
-
-
-def _with_database(connection_string: str, database: str) -> str:
-    from urllib.parse import quote, urlsplit, urlunsplit
-    return urlunsplit(urlsplit(connection_string)._replace(path="/" + quote(database, safe="")))
-
-
-async def _prefer_workload_database() -> None:
-    """After connecting to the default database, move to the one where the workload runs."""
-    _redirect.clear()
-    config = connection_manager.get_connection_config()
-    if not config or config.get("database") != "postgres":
-        return
-    from services.metric_service import measure_visibility
-    pool = await connection_manager.get_pool()
-    try:
-        async with pool.acquire() as conn:
-            visibility = await measure_visibility(conn)
-    except Exception:
-        return
-    away = (visibility or {}).get("elsewhere")
-    if not away:
-        return
-    previous = config["connection_string"]
-    success, _ = await connection_manager.connect(_with_database(previous, away["database"]))
-    if success:
-        _redirect.update({"from": "postgres", "share": away["share"]})
-    else:
-        await connection_manager.connect(previous)
-
-
 @router.post("/connect", response_model=ConnectionResponse)
 async def connect_database(request: ConnectionRequest):
     """
@@ -84,9 +49,8 @@ async def connect_database(request: ConnectionRequest):
     """
     if settings.observation_only:
         raise HTTPException(403, "Set DATABASE_URL and restart to change an observation-only connection.")
-    success, error_message = await connection_manager.connect(request.connection_string)
+    success, error_message = await connection_manager.connect(request.connection_string, prefer_workload=True)
     if success:
-        await _prefer_workload_database()
         return ConnectionResponse(success=True, message="Connected successfully")
     else:
         detail = error_message or "Failed to connect to database"
@@ -97,19 +61,13 @@ async def switch_database(request: DatabaseSwitchRequest):
     """Reconnect to another database on the same server with the same credentials.
 
     Offered when pg_stat_statements shows the workload runs in a database other than the
-    connected one. If the new database refuses the role, the previous connection is restored."""
+    connected one. If the new database refuses the role, the current connection is kept."""
     if settings.observation_only:
         raise HTTPException(403, "Set DATABASE_URL and restart to change an observation-only connection.")
-    config = connection_manager.get_connection_config()
-    if not config:
-        raise HTTPException(409, "Connect a database first.")
-    previous = config["connection_string"]
-    success, error_message = await connection_manager.connect(_with_database(previous, request.database))
-    if success:
-        _redirect.clear()
-        return ConnectionResponse(success=True, message=f"Connected to {request.database}")
-    await connection_manager.connect(previous)
-    raise HTTPException(400, error_message or f"Could not connect to {request.database}")
+    success, error_message = await connection_manager.switch_database(request.database)
+    if not success:
+        raise HTTPException(400, error_message or f"Could not connect to {request.database}. The current connection is unchanged.")
+    return ConnectionResponse(success=True, message=f"Connected to {request.database}")
 
 @router.post("/disconnect", response_model=ConnectionResponse)
 async def disconnect_database():
@@ -117,7 +75,6 @@ async def disconnect_database():
     Disconnect from the current database.
     """
     await connection_manager.disconnect()
-    _redirect.clear()
     return ConnectionResponse(success=True, message="Disconnected successfully")
 
 @router.get("/status")
@@ -135,7 +92,7 @@ async def get_status():
         for saved in saved_connections:
             if (saved["host"] == config.get("host") and
                 saved["port"] == config.get("port") and
-                saved["database"] in (config.get("database"), _redirect.get("from")) and
+                saved["database"] in (config.get("database"), (connection_manager.redirected_from or {}).get("from")) and
                 saved["username"] == config.get("username")):
                 saved_connection_id = saved["id"]
                 break
@@ -146,7 +103,7 @@ async def get_status():
         "outcome_demo": settings.outcome_demo,
         "current_config": {k: config[k] for k in ("host", "port", "database", "username", "ssl") if k in config} if config and is_healthy else None,
         "saved_connection_id": saved_connection_id,
-        "redirected_from": dict(_redirect) if _redirect and is_healthy else None,
+        "redirected_from": connection_manager.redirected_from if is_healthy else None,
         "in_container": running_in_container(),
         "connection_history": []  # For future implementation
     }
@@ -250,10 +207,10 @@ async def switch_to_saved_connection(connection_id: int):
         raise HTTPException(status_code=404, detail="Connection not found")
     
     # Build connection string
-    from urllib.parse import quote_plus
-    user = quote_plus(connection["username"])
-    password = quote_plus(connection["password"])
-    db = quote_plus(connection["database"])
+    from urllib.parse import quote
+    user = quote(connection["username"], safe="")
+    password = quote(connection["password"], safe="")
+    db = quote(connection["database"], safe="")
     
     # Auto-detect RDS hosts and require SSL
     is_rds_host = ".rds.amazonaws.com" in connection["host"] or ".rds.amazonaws.com.cn" in connection["host"]
@@ -264,9 +221,8 @@ async def switch_to_saved_connection(connection_id: int):
         conn_string += "?sslmode=require"
     
     # Connect using the connection string
-    success, error_message = await connection_manager.connect(conn_string)
+    success, error_message = await connection_manager.connect(conn_string, prefer_workload=True)
     if success:
-        await _prefer_workload_database()
         await update_last_used(connection_id)
         return {
             "success": True,

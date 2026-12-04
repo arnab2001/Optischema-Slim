@@ -8,6 +8,8 @@ import json
 import logging
 from typing import Any, Dict, Optional
 
+import openai
+
 from .base import LLMProvider
 
 logger = logging.getLogger(__name__)
@@ -24,7 +26,6 @@ class OpenAICompatibleProvider(LLMProvider):
         self.model = model or self.default_model
         self.client = None
         if self.api_key:
-            import openai
             self.client = openai.AsyncOpenAI(api_key=self.api_key, base_url=self.base_url)
             logger.info("[%s] Initialized with model: %s", self.label, self.model)
 
@@ -50,6 +51,18 @@ class OpenAICompatibleProvider(LLMProvider):
         if "429" in text or "quota" in text.lower():
             return f"Rate limited by {self.label}. Wait a moment and try again, or raise your API quota."
         return f"Error communicating with {self.label}: {text}"
+
+    @staticmethod
+    def _parse(content: Optional[str]) -> Dict[str, Any]:
+        """The model's JSON object. Some models fence JSON in markdown despite json_object mode;
+        a blocked or empty reply has no content at all."""
+        text = (content or "").strip()
+        if text.startswith("```"):
+            text = text.strip("`").removeprefix("json").strip()
+        result = json.loads(text)
+        if not isinstance(result, dict):
+            raise ValueError("expected a JSON object")
+        return result
 
     async def _json_completion(self, prompt: str):
         return await self.client.chat.completions.create(
@@ -83,10 +96,11 @@ class OpenAICompatibleProvider(LLMProvider):
         content = response.choices[0].message.content
         token_usage = self._usage(response)
         try:
-            result = json.loads(content)
-        except json.JSONDecodeError:
-            logger.warning("Failed to parse %s response as JSON: %s", self.label, content[:200])
-            return {"category": "ADVISORY", "reasoning": content, "sql": None, "confidence": 0.5}
+            result = self._parse(content)
+        except ValueError:  # JSONDecodeError is a ValueError
+            logger.warning("Failed to parse %s response as JSON: %s", self.label, (content or "")[:200])
+            return {"category": "ADVISORY", "reasoning": content or f"{self.label} returned an empty response.",
+                    "sql": None, "confidence": 0.0 if not content else 0.5}
         parsed = {
             "category": result.get("category", "ADVISORY"),
             "reasoning": result.get("reasoning", ""),
@@ -103,8 +117,8 @@ class OpenAICompatibleProvider(LLMProvider):
             return {"error": f"{self.label} client not initialized."}
         try:
             response = await self._json_completion(prompt)
-            result = json.loads(response.choices[0].message.content)
-        except json.JSONDecodeError:
+            result = self._parse(response.choices[0].message.content)
+        except ValueError:
             logger.warning("Failed to parse %s response as JSON", self.label)
             return {"error": "Failed to parse response as JSON"}
         except Exception as e:

@@ -42,12 +42,48 @@ def tracking_preview(query):
 
 
 
+def quote_ident(name: str) -> str:
+    """Body of a double-quoted SQL identifier, for SQL we show users to copy."""
+    return name.replace('"', '""')
+
+
 # Below this share of database time, statements hidden from the connected role are
 # noise (typically the operator's own monitoring) and not worth a warning.
 HIDDEN_SHARE_WARN = 0.05
 # Suggest another database once it holds at least this share of the server's statement time
 # and more than the connected one: the usual cause is connecting to "postgres" by default.
 ELSEWHERE_SHARE_WARN = 0.25
+
+
+def _statement_time_sql() -> str:
+    """Statement time per database/role/visibility. Reads pg_stat_statements(false) so the
+    query-text file is not loaded, and counts only top-level statements so track=all does not
+    count nested time twice."""
+    version = connection_manager.get_pg_version() or 120000
+    time_col = "s.total_exec_time" if version >= 130000 else "s.total_time"
+    toplevel = "AND s.toplevel" if version >= 140000 else ""
+    return f"""
+        SELECT d.datname AS database, r.rolname AS role, s.queryid IS NULL AS hidden,
+               sum({time_col}) AS ms, bool_or(d.datistemplate) AS template,
+               bool_or(d.datallowconn AND has_database_privilege(d.oid, 'CONNECT')) AS can_connect
+        FROM pg_stat_statements(false) s
+        LEFT JOIN pg_database d ON d.oid = s.dbid
+        LEFT JOIN pg_roles r ON r.oid = s.userid
+        WHERE true {toplevel}
+        GROUP BY 1, 2, 3
+    """
+
+
+def _busiest_elsewhere(databases: Dict[str, Dict[str, Any]], here: float, total: float) -> Optional[Dict[str, Any]]:
+    """The busiest database this role can connect to, if it clearly holds the workload."""
+    reachable = {name: d for name, d in databases.items() if d["can_connect"] and not d["template"]}
+    if not reachable or not total:
+        return None
+    name, busiest = max(reachable.items(), key=lambda item: item[1]["value"])
+    if busiest["value"] <= here or busiest["value"] / total < ELSEWHERE_SHARE_WARN:
+        return None
+    return {"database": name, "share": round(busiest["value"] / total, 4), **(
+        {"visible_share": round(busiest["visible"] / busiest["value"], 4)} if "visible" in busiest else {})}
 
 
 async def measure_visibility(conn) -> Optional[Dict[str, Any]]:
@@ -59,58 +95,58 @@ async def measure_visibility(conn) -> Optional[Dict[str, Any]]:
       - hidden: statements in this database run by roles we cannot read
       - elsewhere: a busier database on the same server this role could connect to"""
     try:
-        rows = await conn.fetch("""
-        SELECT d.datname AS database, r.rolname AS role, s.queryid IS NULL AS hidden,
-               sum(s.total_exec_time) AS ms,
-               bool_or(d.datallowconn AND has_database_privilege(d.oid, 'CONNECT')) AS can_connect
-        FROM pg_stat_statements s
-        LEFT JOIN pg_database d ON d.oid = s.dbid
-        LEFT JOIN pg_roles r ON r.oid = s.userid
-        GROUP BY 1, 2, 3
-        """)
+        rows = await conn.fetch(_statement_time_sql())
         current, role = await conn.fetchrow("SELECT current_database(), current_user")
     except asyncpg.PostgresError:
         return None  # pg_stat_statements missing or unreadable; the readiness check reports that.
 
     server_ms = sum(row["ms"] or 0 for row in rows)
-    here = [row for row in rows if row["database"] == current]
-    here_ms = sum(row["ms"] or 0 for row in here)
-    hidden = {}
-    for row in here:
-        if row["hidden"]:
-            other = row["role"] or "unknown"
-            hidden[other] = hidden.get(other, 0) + (row["ms"] or 0)
-    hidden_ms = sum(hidden.values())
-    share = hidden_ms / here_ms if here_ms else 0.0
-
+    here_ms = 0.0
+    hidden: Dict[str, float] = {}
     databases: Dict[str, Dict[str, Any]] = {}
     for row in rows:
-        name = row["database"]
-        if not name or name == current or name.startswith("template"):
-            continue
-        entry = databases.setdefault(name, {"ms": 0.0, "visible_ms": 0.0, "can_connect": False})
-        entry["ms"] += row["ms"] or 0
-        entry["visible_ms"] += 0 if row["hidden"] else (row["ms"] or 0)
-        entry["can_connect"] |= bool(row["can_connect"])
-    elsewhere = None
-    if server_ms and databases:
-        name, busiest = max(databases.items(), key=lambda item: item[1]["ms"])
-        if busiest["can_connect"] and busiest["ms"] > here_ms and busiest["ms"] / server_ms >= ELSEWHERE_SHARE_WARN:
-            elsewhere = {
-                "database": name,
-                "share": round(busiest["ms"] / server_ms, 4),
-                "visible_share": round(busiest["visible_ms"] / busiest["ms"], 4),
-            }
+        ms = row["ms"] or 0
+        if row["database"] == current:
+            here_ms += ms
+            if row["hidden"]:
+                other = row["role"] or "unknown"
+                hidden[other] = hidden.get(other, 0) + ms
+        elif row["database"]:
+            entry = databases.setdefault(row["database"], {"value": 0.0, "visible": 0.0, "can_connect": False, "template": False})
+            entry["value"] += ms
+            entry["visible"] += 0 if row["hidden"] else ms
+            entry["can_connect"] |= bool(row["can_connect"])
+            entry["template"] |= bool(row["template"])
+    share = sum(hidden.values()) / here_ms if here_ms else 0.0
     return {
         "database": current,
         "role": role,
-        "grant_sql": f'GRANT pg_read_all_stats TO "{role}";' if share >= HIDDEN_SHARE_WARN else None,
+        "grant_sql": f'GRANT pg_read_all_stats TO "{quote_ident(role)}";' if share >= HIDDEN_SHARE_WARN else None,
         "here_share": round(here_ms / server_ms, 4) if server_ms else 1.0,
         "hidden_share": round(share, 4),
-        "hidden_roles": [role for role, _ in sorted(hidden.items(), key=lambda item: -item[1])],
+        "hidden_roles": [name for name, _ in sorted(hidden.items(), key=lambda item: -item[1])],
         "significant": share >= HIDDEN_SHARE_WARN,
-        "elsewhere": elsewhere,
+        "elsewhere": _busiest_elsewhere(databases, here_ms, server_ms),
     }
+
+
+async def busiest_other_database(conn) -> Optional[Dict[str, Any]]:
+    """Where to move a connection that landed on the default database. Statement time when
+    pg_stat_statements exists here; otherwise transaction counts from pg_stat_database, since
+    managed services usually create the extension only in the application's database."""
+    visibility = await measure_visibility(conn)
+    if visibility is not None:
+        return visibility["elsewhere"]
+    rows = await conn.fetch("""
+        SELECT d.datname AS database, (s.xact_commit + s.xact_rollback)::float8 AS value,
+               d.datistemplate AS template, d.datname = current_database() AS here,
+               d.datallowconn AND has_database_privilege(d.oid, 'CONNECT') AS can_connect
+        FROM pg_stat_database s JOIN pg_database d ON d.oid = s.datid
+    """)
+    here = sum(row["value"] for row in rows if row["here"])
+    total = sum(row["value"] for row in rows)
+    others = {row["database"]: dict(row) for row in rows if not row["here"]}
+    return _busiest_elsewhere(others, here, total)
 
 class MetricService:
     def _build_query_metrics_sql(self, include_system_queries: bool = False) -> tuple[str, str, str]:

@@ -19,6 +19,12 @@ logger = logging.getLogger(__name__)
 LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
 
 
+def with_database(connection_string: str, database: str) -> str:
+    """The same connection URL pointed at another database; query parameters are kept."""
+    from urllib.parse import quote, urlsplit, urlunsplit
+    return urlunsplit(urlsplit(connection_string)._replace(path="/" + quote(database, safe="")))
+
+
 def running_in_container() -> bool:
     """True when OptiSchema itself runs in a container, where localhost is the container."""
     return os.path.exists("/.dockerenv") or os.path.exists("/run/.containerenv")
@@ -44,10 +50,43 @@ class ConnectionManager:
         self._pool: Optional[Pool] = None
         self._config: Optional[Dict[str, Any]] = None
         self._pg_version: Optional[int] = None  # Cached PostgreSQL version number
-        
-    async def connect(self, connection_string: str) -> Tuple[bool, Optional[str]]:
+        # Set when a "postgres" connection was moved to the database where the workload runs.
+        self.redirected_from: Optional[Dict[str, Any]] = None
+
+    async def connect(self, connection_string: str, prefer_workload: bool = False) -> Tuple[bool, Optional[str]]:
+        """Connect; with prefer_workload, a connection to the default "postgres" database moves
+        to the database where this server's statement time is, all under one lock."""
         async with self._lock:
-            return await self._connect(connection_string)
+            self.redirected_from = None
+            ok, error = await self._connect(connection_string)
+            if ok and prefer_workload:
+                await self._move_to_workload_database()
+            return ok, error
+
+    async def switch_database(self, database: str) -> Tuple[bool, Optional[str]]:
+        """Same server and credentials, another database. The current connection stays on failure."""
+        async with self._lock:
+            if not self._config:
+                return False, "Connect a database first."
+            ok, error = await self._connect(with_database(self._config["connection_string"], database))
+            if ok:
+                self.redirected_from = None
+            return ok, error
+
+    async def _move_to_workload_database(self) -> None:
+        if self._config.get("database") != "postgres":
+            return
+        from services.metric_service import busiest_other_database
+        try:
+            async with self._pool.acquire() as conn:
+                target = await busiest_other_database(conn)
+        except Exception:
+            return
+        if not target:
+            return
+        ok, _ = await self._connect(with_database(self._config["connection_string"], target["database"]))
+        if ok:
+            self.redirected_from = {"from": "postgres", "share": target["share"]}
 
     async def _connect(self, connection_string: str) -> Tuple[bool, Optional[str]]:
         """
@@ -75,13 +114,8 @@ class ConnectionManager:
             # asyncpg handles parsing well, but we might want to extract components for UI
             # For now, we just pass it to asyncpg
             
-            # Close existing pool if any
-            if self._pool:
-                await self._pool.close()
-                self._pool = None
-            
-            self._config = None
-            self._pg_version = None
+            # The current pool keeps serving until the new one is proven; then it is swapped out.
+            pg_version = None
             # Create new pool
             pool = await asyncpg.create_pool(
                 connection_string,
@@ -102,8 +136,8 @@ class ConnectionManager:
                 try:
                     version_num = await conn.fetchval("SHOW server_version_num")
                     if version_num:
-                        self._pg_version = int(version_num)
-                        logger.info(f"Detected PostgreSQL version: {self._pg_version}")
+                        pg_version = int(version_num)
+                        logger.info(f"Detected PostgreSQL version: {pg_version}")
                     else:
                         # Fallback: try to parse from version string
                         version_str = await conn.fetchval("SELECT version()")
@@ -112,14 +146,14 @@ class ConnectionManager:
                             match = re.search(r'PostgreSQL (\d+)\.(\d+)', version_str)
                             if match:
                                 major, minor = int(match.group(1)), int(match.group(2))
-                                self._pg_version = major * 10000 + minor * 100
-                                logger.info(f"Detected PostgreSQL version (parsed): {self._pg_version}")
+                                pg_version = major * 10000 + minor * 100
+                                logger.info(f"Detected PostgreSQL version (parsed): {pg_version}")
                 except Exception as e:
                     logger.warning(f"Could not detect PostgreSQL version: {e}")
 
                 # Conservative default if all detection methods failed
-                if self._pg_version is None:
-                    self._pg_version = 120000  # Default to PG12 syntax (safest)
+                if pg_version is None:
+                    pg_version = 120000  # Default to PG12 syntax (safest)
                     logger.warning("Could not detect PostgreSQL version, defaulting to 12 (120000)")
                 
             # Parse connection string to extract components for UI display
@@ -154,7 +188,9 @@ class ConnectionManager:
             parsed_config['host'] = original_host
             parsed_config['port'] = original_port
             
-            self._pool = pool
+            previous_pool, self._pool, self._pg_version = self._pool, pool, pg_version
+            if previous_pool:
+                await previous_pool.close()
             self._config = {
                 "target_id": target_id,
                 'connection_string': connection_string,
@@ -210,6 +246,7 @@ class ConnectionManager:
             self._pool = None
             self._config = None
             self._pg_version = None
+            self.redirected_from = None
         logger.info("Disconnected from database")
 
     def get_pg_version(self) -> Optional[int]:

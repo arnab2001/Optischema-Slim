@@ -206,7 +206,8 @@ class SimulationService:
         if not await self.check_hypopg_installed():
             return {
                 "error": "HypoPG extension not available.",
-                "can_simulate": False
+                "can_simulate": False,
+                "reason": "hypopg_missing",
             }
 
         async with pool.acquire() as conn:
