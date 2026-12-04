@@ -12,7 +12,10 @@ interface AppState {
     isLiveMode: boolean;
     setLiveMode: (value: boolean) => void;
 
-    // Last updated
+    // In-flight data refreshes. Drives the live indicator so it only animates while work happens.
+    pendingRefreshes: number;
+    beginRefresh: () => void;
+    endRefresh: () => void;
 
     // Theme
     theme: "light" | "dark";
@@ -35,10 +38,13 @@ export const useAppStore = create<AppState>()(
             isLiveMode: true,
             setLiveMode: (value) => set({ isLiveMode: value }),
 
-            // Last updated
+            pendingRefreshes: 0,
+            beginRefresh: () => set((state) => ({ pendingRefreshes: state.pendingRefreshes + 1 })),
+            endRefresh: () => set((state) => ({ pendingRefreshes: Math.max(0, state.pendingRefreshes - 1) })),
 
             // Theme
-            theme: "light",
+            // First visit follows the OS; after that the explicit choice is persisted.
+            theme: typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light",
             setTheme: (theme) => set({ theme }),
             toggleTheme: () => set((state) => ({ theme: state.theme === "light" ? "dark" : "light" })),
 

@@ -8,7 +8,17 @@
       content="OptiSchema Slim - AI-powered PostgreSQL optimization dashboard"
     />
     <link rel="icon" type="image/png" href="/logo_Opti.png" />
+    <meta name="color-scheme" content="light dark" />
     <title>OptiSchema Slim</title>
+    <script>
+      // Apply the saved theme before first paint so there is no light/dark flash.
+      (function () {
+        var theme;
+        try { theme = JSON.parse(localStorage.getItem("optischema-app-store") || "{}").state.theme; } catch (e) {}
+        if (!theme) theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        if (theme === "dark") document.documentElement.classList.add("dark");
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

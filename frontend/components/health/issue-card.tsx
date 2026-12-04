@@ -149,14 +149,14 @@ export function IssueCard({ issue, extraData, onAction }: IssueCardProps) {
                 {/* Content */}
                 <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-0.5">
-                        <h4 className={`text-sm font-bold truncate ${isDark ? "text-slate-200" : "text-slate-800"}`}>
+                        <h4 className={`text-sm font-bold truncate ${"text-[var(--wb-text)]"}`}>
                             {renderTitle()}
                         </h4>
                         {issue.severity === "CRITICAL" && (
                             <span className="text-[9px] font-black bg-red-500 text-white px-1.5 py-0.5 rounded-sm tracking-tighter shadow-sm shadow-red-500/20">CRITICAL</span>
                         )}
                     </div>
-                    <p className={`text-[11px] truncate ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                    <p className={`text-[11px] truncate ${"text-[var(--wb-muted)]"}`}>
                         {issue.description}
                     </p>
                 </div>
@@ -171,7 +171,7 @@ export function IssueCard({ issue, extraData, onAction }: IssueCardProps) {
 
             {/* Expanded Content */}
             {isExpanded && (
-                <div className={`${isDark ? "bg-slate-950/60" : "bg-slate-50/80"} border-t ${isDark ? "border-slate-800" : "border-slate-200"} animate-in slide-in-from-top-2 duration-200`}>
+                <div className={`${isDark ? "bg-slate-950/60" : "bg-slate-50/80"} border-t ${"border-[var(--wb-border)]"} animate-in slide-in-from-top-2 duration-200`}>
                     <div className="p-4 space-y-4">
 
                         {/* 1. High Impact Query */}
@@ -179,22 +179,22 @@ export function IssueCard({ issue, extraData, onAction }: IssueCardProps) {
                             <>
                                 {/* Top Row: Evidence */}
                                 <div className="grid grid-cols-3 gap-4">
-                                    <div className={`${isDark ? "bg-black/40" : "bg-white"} p-2 rounded border ${isDark ? "border-white/5" : "border-slate-200"}`}>
-                                        <span className={`text-[10px] uppercase font-bold tracking-wider block mb-1 ${isDark ? "text-slate-500" : "text-slate-400"}`}>Call Count</span>
+                                    <div className={`${"bg-[var(--wb-surface)]"} p-2 rounded border ${"border-[var(--wb-border)]"}`}>
+                                        <span className={`text-[10px] uppercase font-bold tracking-wider block mb-1 ${"text-[var(--wb-muted)]"}`}>Call Count</span>
                                         <span className={`text-sm font-mono font-bold tabular-nums ${isDark ? "text-slate-300" : "text-slate-700"}`}>
                                             {extraData.calls?.toLocaleString()}
                                             <span className="text-[10px] ml-1.5 font-normal text-slate-500">{extraData.calls > 1000 ? "(Spam?)" : ""}</span>
                                         </span>
                                     </div>
-                                    <div className={`${isDark ? "bg-black/40" : "bg-white"} p-2 rounded border ${isDark ? "border-white/5" : "border-slate-200"}`}>
-                                        <span className={`text-[10px] uppercase font-bold tracking-wider block mb-1 ${isDark ? "text-slate-500" : "text-slate-400"}`}>Mean Time</span>
+                                    <div className={`${"bg-[var(--wb-surface)]"} p-2 rounded border ${"border-[var(--wb-border)]"}`}>
+                                        <span className={`text-[10px] uppercase font-bold tracking-wider block mb-1 ${"text-[var(--wb-muted)]"}`}>Mean Time</span>
                                         <span className={`text-sm font-mono font-bold tabular-nums ${extraData.mean_exec_time > 100 ? "text-red-400" : isDark ? "text-slate-300" : "text-slate-700"}`}>
                                             {extraData.mean_exec_time?.toFixed(1)}ms
                                             {extraData.mean_exec_time > 100 ? <span className="text-[10px] ml-1.5 font-normal text-slate-500">(Slow)</span> : ""}
                                         </span>
                                     </div>
-                                    <div className={`${isDark ? "bg-black/40" : "bg-white"} p-2 rounded border ${isDark ? "border-white/5" : "border-slate-200"}`}>
-                                        <span className={`text-[10px] uppercase font-bold tracking-wider block mb-1 ${isDark ? "text-slate-500" : "text-slate-400"}`}>Rows</span>
+                                    <div className={`${"bg-[var(--wb-surface)]"} p-2 rounded border ${"border-[var(--wb-border)]"}`}>
+                                        <span className={`text-[10px] uppercase font-bold tracking-wider block mb-1 ${"text-[var(--wb-muted)]"}`}>Rows</span>
                                         <span className={`text-sm font-mono font-bold tabular-nums ${isDark ? "text-slate-300" : "text-slate-700"}`}>
                                             {extraData.rows?.toLocaleString()}
                                             <span className="text-[10px] ml-1.5 font-normal text-slate-500">{extraData.rows > 1000 ? "(Bulk?)" : ""}</span>
@@ -205,7 +205,7 @@ export function IssueCard({ issue, extraData, onAction }: IssueCardProps) {
                                 {/* Middle Row: The Code */}
                                 <div className="space-y-1.5">
                                     <div className="flex items-center justify-between">
-                                        <span className={`text-[10px] uppercase font-bold tracking-widest ${isDark ? "text-slate-500" : "text-slate-400"}`}>SQL Snippet</span>
+                                        <span className={`text-[10px] uppercase font-bold tracking-widest ${"text-[var(--wb-muted)]"}`}>SQL Snippet</span>
                                         <button
                                             onClick={() => setShowFullSql(!showFullSql)}
                                             className="text-[10px] text-blue-500 hover:underline font-bold"
@@ -252,22 +252,22 @@ export function IssueCard({ issue, extraData, onAction }: IssueCardProps) {
                             <>
                                 {Array.isArray(extraData) ? (
                                     <div className="space-y-3">
-                                        <span className={`text-[10px] uppercase font-bold tracking-widest ${isDark ? "text-slate-500" : "text-slate-400"}`}>Tables with High Bloat</span>
-                                        <div className={`rounded-lg border overflow-hidden ${isDark ? "border-slate-800" : "border-slate-200"}`}>
+                                        <span className={`text-[10px] uppercase font-bold tracking-widest ${"text-[var(--wb-muted)]"}`}>Tables with High Bloat</span>
+                                        <div className={`rounded-lg border overflow-hidden ${"border-[var(--wb-border)]"}`}>
                                             <table className="w-full text-[11px] font-mono">
-                                                <thead className={`${isDark ? "bg-black/40 text-slate-500" : "bg-slate-100 text-slate-500"} border-b ${isDark ? "border-slate-800" : "border-slate-200"}`}>
+                                                <thead className={`${isDark ? "bg-black/40 text-slate-500" : "bg-slate-100 text-slate-500"} border-b ${"border-[var(--wb-border)]"}`}>
                                                     <tr>
                                                         <th className="px-3 py-2 text-left font-bold">Table</th>
                                                         <th className="px-3 py-2 text-right font-bold">Dead Ratio</th>
                                                         <th className="px-3 py-2 text-right font-bold">Wasted</th>
                                                     </tr>
                                                 </thead>
-                                                <tbody className={`divide-y ${isDark ? "divide-slate-800" : "divide-slate-200"}`}>
+                                                <tbody className={`divide-y ${"divide-[var(--wb-border)]"}`}>
                                                     {extraData.map((b, idx) => (
-                                                        <tr key={idx} className={`${isDark ? "bg-black/20 hover:bg-black/40" : "bg-white hover:bg-slate-50"} transition-colors`}>
+                                                        <tr key={idx} className={`${"bg-[var(--wb-surface)] hover:bg-[var(--wb-raised)]"} transition-colors`}>
                                                             <td className={`px-3 py-2 font-bold ${isDark ? "text-blue-400" : "text-blue-600"}`}>{b.table}</td>
                                                             <td className={`px-3 py-2 text-right font-bold ${b.dead_ratio > 30 ? "text-red-500" : isDark ? "text-slate-300" : "text-slate-700"}`}>{b.dead_ratio}%</td>
-                                                            <td className={`px-3 py-2 text-right ${isDark ? "text-slate-400" : "text-slate-500"}`}>{formatBytes(b.total_bytes * (b.dead_ratio / 100))}</td>
+                                                            <td className={`px-3 py-2 text-right ${"text-[var(--wb-muted)]"}`}>{formatBytes(b.total_bytes * (b.dead_ratio / 100))}</td>
                                                         </tr>
                                                     ))}
                                                 </tbody>
@@ -278,7 +278,7 @@ export function IssueCard({ issue, extraData, onAction }: IssueCardProps) {
                                     <>
                                         {/* Single Table View (existing) */}
                                         <div className="space-y-2">
-                                            <div className={`flex items-center justify-between text-[10px] font-bold uppercase tracking-wider ${isDark ? "text-slate-500" : "text-slate-400"}`}>
+                                            <div className={`flex items-center justify-between text-[10px] font-bold uppercase tracking-wider ${"text-[var(--wb-muted)]"}`}>
                                                 <span>Tuples Distribution</span>
                                                 <div className="flex gap-3">
                                                     <div className="flex items-center gap-1.5"><div className="w-1.5 h-1.5 rounded-full bg-emerald-500" /> Live</div>
@@ -292,31 +292,31 @@ export function IssueCard({ issue, extraData, onAction }: IssueCardProps) {
                                         </div>
 
                                         <div className="grid grid-cols-3 gap-4 text-[11px] font-mono">
-                                            <div className={`${isDark ? "bg-black/20" : "bg-white border-slate-200"} p-2.5 rounded border ${isDark ? "border-white/5" : ""}`}>
-                                                <span className={`${isDark ? "text-slate-500" : "text-slate-400"} block text-[9px] uppercase font-bold tracking-wider mb-1`}>Wasted Space</span>
+                                            <div className={`${"bg-[var(--wb-surface)] border-[var(--wb-border)]"} p-2.5 rounded border ${isDark ? "border-white/5" : ""}`}>
+                                                <span className={`${"text-[var(--wb-muted)]"} block text-[9px] uppercase font-bold tracking-wider mb-1`}>Wasted Space</span>
                                                 <span className="text-red-400 font-bold text-sm">
                                                     {extraData.total_bytes ? formatBytes(extraData.total_bytes * (extraData.dead_ratio / 100)) : "Checking..."}
                                                 </span>
                                             </div>
-                                            <div className={`${isDark ? "bg-black/20" : "bg-white border-slate-200"} p-2.5 rounded border ${isDark ? "border-white/5" : ""}`}>
-                                                <span className={`${isDark ? "text-slate-500" : "text-slate-400"} block text-[9px] uppercase font-bold tracking-wider mb-1`}>Dead Tuples</span>
+                                            <div className={`${"bg-[var(--wb-surface)] border-[var(--wb-border)]"} p-2.5 rounded border ${isDark ? "border-white/5" : ""}`}>
+                                                <span className={`${"text-[var(--wb-muted)]"} block text-[9px] uppercase font-bold tracking-wider mb-1`}>Dead Tuples</span>
                                                 <span className={`${isDark ? "text-slate-300" : "text-slate-700"} font-bold text-sm`}>{extraData.dead_tuples?.toLocaleString()} <span className="text-[10px] opacity-50 font-normal">({extraData.dead_ratio}%)</span></span>
                                             </div>
-                                            <div className={`${isDark ? "bg-black/20" : "bg-white border-slate-200"} p-2.5 rounded border ${isDark ? "border-white/5" : ""}`}>
-                                                <span className={`${isDark ? "text-slate-500" : "text-slate-400"} block text-[9px] uppercase font-bold tracking-wider mb-1`}>Last Vacuum</span>
+                                            <div className={`${"bg-[var(--wb-surface)] border-[var(--wb-border)]"} p-2.5 rounded border ${isDark ? "border-white/5" : ""}`}>
+                                                <span className={`${"text-[var(--wb-muted)]"} block text-[9px] uppercase font-bold tracking-wider mb-1`}>Last Vacuum</span>
                                                 <span className="text-orange-400 font-bold text-sm">{extraData.last_autovacuum ? "3 days ago" : "Never"}</span>
                                             </div>
                                         </div>
 
                                         <div className="space-y-1.5">
-                                            <span className={`text-[10px] uppercase font-bold tracking-widest ${isDark ? "text-slate-500" : "text-slate-400"}`}>Recommended Fix</span>
-                                            <div className={`flex items-center gap-3 rounded-lg p-2.5 border group/fix ${isDark ? "bg-black/40 border-slate-800" : "bg-white border-slate-200"}`}>
+                                            <span className={`text-[10px] uppercase font-bold tracking-widest ${"text-[var(--wb-muted)]"}`}>Recommended Fix</span>
+                                            <div className={`flex items-center gap-3 rounded-lg p-2.5 border group/fix ${"bg-[var(--wb-surface)] border-[var(--wb-border)]"}`}>
                                                 <code className={`text-[11px] font-mono flex-1 truncate ${isDark ? "text-blue-400" : "text-blue-600"}`}>
                                                     {extraData.recommendation}
                                                 </code>
                                                 <button
                                                     onClick={() => handleCopy(extraData.recommendation, "Fix SQL")}
-                                                    className={`h-7 w-7 flex items-center justify-center rounded transition-colors ${isDark ? "bg-slate-800 hover:bg-slate-700 text-slate-400" : "bg-slate-100 hover:bg-slate-200 text-slate-500"}`}
+                                                    className={`h-7 w-7 flex items-center justify-center rounded transition-colors ${"bg-[var(--wb-raised)] hover:bg-[var(--wb-sunken)] text-[var(--wb-muted)]"}`}
                                                 >
                                                     <Clipboard className="w-3.5 h-3.5" />
                                                 </button>
@@ -330,10 +330,10 @@ export function IssueCard({ issue, extraData, onAction }: IssueCardProps) {
                         {/* 3. Unused Indexes */}
                         {issue.type === "SCHEMA" && issue.title.toLowerCase().includes("index") && extraData && (
                             <div className="space-y-3">
-                                <span className={`text-[10px] uppercase font-bold tracking-widest ${isDark ? "text-slate-500" : "text-slate-400"}`}>Unused Index Candidates</span>
-                                <div className={`rounded-lg border overflow-hidden ${isDark ? "border-slate-800" : "border-slate-200"}`}>
+                                <span className={`text-[10px] uppercase font-bold tracking-widest ${"text-[var(--wb-muted)]"}`}>Unused Index Candidates</span>
+                                <div className={`rounded-lg border overflow-hidden ${"border-[var(--wb-border)]"}`}>
                                     <table className="w-full text-[11px] font-mono">
-                                        <thead className={`${isDark ? "bg-black/40 text-slate-500" : "bg-slate-100 text-slate-500"} border-b ${isDark ? "border-slate-800" : "border-slate-200"}`}>
+                                        <thead className={`${isDark ? "bg-black/40 text-slate-500" : "bg-slate-100 text-slate-500"} border-b ${"border-[var(--wb-border)]"}`}>
                                             <tr>
                                                 <th className="px-3 py-2 text-left font-bold">Index Name</th>
                                                 <th className="px-3 py-2 text-right font-bold">Size</th>
@@ -341,9 +341,9 @@ export function IssueCard({ issue, extraData, onAction }: IssueCardProps) {
                                                 <th className="px-3 py-2 w-10"></th>
                                             </tr>
                                         </thead>
-                                        <tbody className={`divide-y ${isDark ? "divide-slate-800" : "divide-slate-200"}`}>
+                                        <tbody className={`divide-y ${"divide-[var(--wb-border)]"}`}>
                                             {(Array.isArray(extraData) ? extraData : [extraData]).map((idxObj, idx) => (
-                                                <tr key={idx} className={`${isDark ? "bg-black/20 hover:bg-black/40" : "bg-white hover:bg-slate-50"} transition-colors`}>
+                                                <tr key={idx} className={`${"bg-[var(--wb-surface)] hover:bg-[var(--wb-raised)]"} transition-colors`}>
                                                     <td className={`px-3 py-2 font-bold truncate max-w-[140px] ${isDark ? "text-blue-400" : "text-blue-600"}`}>{idxObj.index}</td>
                                                     <td className={`px-3 py-2 text-right ${isDark ? "text-slate-300" : "text-slate-700"}`}>{idxObj.size}</td>
                                                     <td className={`px-3 py-2 text-right font-bold ${isDark ? "text-red-500" : "text-red-600"}`}>{idxObj.scans}</td>
@@ -388,7 +388,7 @@ export function IssueCard({ issue, extraData, onAction }: IssueCardProps) {
                                 <div className={`${isDark ? "bg-blue-500/5 border-blue-500/10" : "bg-blue-50 border-blue-100"} p-3 rounded-lg border`}>
                                     <div className="flex items-start gap-2">
                                         <Info className={`w-4 h-4 mt-0.5 flex-shrink-0 ${isDark ? "text-blue-400" : "text-blue-500"}`} />
-                                        <p className={`text-[11px] leading-relaxed ${isDark ? "text-slate-400" : "text-slate-600"}`}>
+                                        <p className={`text-[11px] leading-relaxed ${"text-[var(--wb-muted)]"}`}>
                                             <span className={`font-bold uppercase text-[9px] mr-1.5 ${isDark ? "text-blue-400" : "text-blue-600"}`}>Context:</span>
                                             {Array.isArray(extraData)
                                                 ? "Multiple configuration issues detected. Review the specific settings for optimal performance."
@@ -401,8 +401,8 @@ export function IssueCard({ issue, extraData, onAction }: IssueCardProps) {
                                 </div>
 
                                 <div className="space-y-1.5">
-                                    <span className={`text-[10px] uppercase font-bold tracking-widest ${isDark ? "text-slate-500" : "text-slate-400"}`}>Apply Configuration Fix</span>
-                                    <div className={`flex items-center gap-3 rounded-lg p-2.5 border group/fix ${isDark ? "bg-black/40 border-slate-800" : "bg-white border-slate-200"}`}>
+                                    <span className={`text-[10px] uppercase font-bold tracking-widest ${"text-[var(--wb-muted)]"}`}>Apply Configuration Fix</span>
+                                    <div className={`flex items-center gap-3 rounded-lg p-2.5 border group/fix ${"bg-[var(--wb-surface)] border-[var(--wb-border)]"}`}>
                                         <code className={`text-[11px] font-mono flex-1 truncate ${isDark ? "text-emerald-400" : "text-emerald-600"}`}>
                                             {Array.isArray(extraData)
                                                 ? "/* Multiple fixes needed */"
@@ -415,7 +415,7 @@ export function IssueCard({ issue, extraData, onAction }: IssueCardProps) {
                                                 const val = Array.isArray(extraData) ? "" : (extraData.setting === 'work_mem' ? '16MB' : '1GB');
                                                 handleCopy(`ALTER SYSTEM SET ${setting} = '${val}'; SELECT pg_reload_conf();`, "Fix SQL");
                                             }}
-                                            className={`p-1.5 rounded transition-colors ${isDark ? "bg-slate-800 hover:bg-slate-700 text-slate-400" : "bg-slate-100 hover:bg-slate-200 text-slate-500"}`}
+                                            className={`p-1.5 rounded transition-colors ${"bg-[var(--wb-raised)] hover:bg-[var(--wb-sunken)] text-[var(--wb-muted)]"}`}
                                         >
                                             <Clipboard className="w-3.5 h-3.5" />
                                         </button>

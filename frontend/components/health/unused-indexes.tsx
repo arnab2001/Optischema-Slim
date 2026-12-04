@@ -49,9 +49,7 @@ function InfoTip({ text, isDark }: { text: string; isDark: boolean }) {
             </button>
             {show && (
                 <div className={`absolute z-50 bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-2 rounded-lg text-xs leading-relaxed max-w-[260px] w-max shadow-lg border ${
-                    isDark
-                        ? "bg-slate-700 border-slate-600 text-slate-200"
-                        : "bg-white border-slate-200 text-slate-700"
+                    "bg-[var(--wb-surface)] border-[var(--wb-border)] text-[var(--wb-text)]"
                 }`}>
                     {text}
                     <div className={`absolute top-full left-1/2 -translate-x-1/2 w-2 h-2 rotate-45 ${
@@ -341,15 +339,15 @@ export function UnusedIndexes() {
             {/* Header */}
             <div className="flex items-center justify-between">
                 <div>
-                    <h2 className={`text-xl font-bold flex items-center gap-2 ${isDark ? "text-white" : "text-slate-900"}`}>
+                    <h2 className={`text-xl font-bold flex items-center gap-2 ${"text-[var(--wb-text)]"}`}>
                         Unused Index Detection
                         <InfoTip isDark={isDark} text="Scores every index 0-100 based on scan frequency, write overhead, size, and constraint importance. Primary keys and unique indexes are always safe. Non-structural indexes below 40 are candidates for staged decommissioning." />
                     </h2>
-                    <p className={`text-sm flex items-center gap-2 ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                    <p className={`text-sm flex items-center gap-2 ${"text-[var(--wb-muted)]"}`}>
                         Cost-benefit scoring with staged decommissioning
                         {cacheAge != null && (
                             <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium ${
-                                isDark ? "bg-slate-700 text-slate-400" : "bg-slate-100 text-slate-500"
+                                "bg-[var(--wb-raised)] text-[var(--wb-muted)]"
                             }`}>
                                 <Clock className="w-2.5 h-2.5" />
                                 cached {cacheAge < 60 ? `${cacheAge}s` : cacheAge < 3600 ? `${Math.floor(cacheAge / 60)}m` : `${Math.floor(cacheAge / 3600)}h`} ago
@@ -365,7 +363,7 @@ export function UnusedIndexes() {
                     onClick={() => setViewMode("analysis")}
                     className={`flex-1 py-1.5 text-xs font-bold rounded-md transition-all ${
                         viewMode === "analysis"
-                            ? isDark ? "bg-slate-700 text-white shadow-sm" : "bg-white text-slate-800 shadow-sm"
+                            ? "bg-[var(--wb-surface)] text-[var(--wb-text)] shadow-sm"
                             : "text-slate-500 hover:text-slate-400"
                     }`}
                 >
@@ -375,7 +373,7 @@ export function UnusedIndexes() {
                     onClick={() => { setViewMode("tracking"); fetchTracking(); }}
                     className={`flex-1 py-1.5 text-xs font-bold rounded-md transition-all ${
                         viewMode === "tracking"
-                            ? isDark ? "bg-slate-700 text-white shadow-sm" : "bg-white text-slate-800 shadow-sm"
+                            ? "bg-[var(--wb-surface)] text-[var(--wb-text)] shadow-sm"
                             : "text-slate-500 hover:text-slate-400"
                     }`}
                 >
@@ -408,9 +406,7 @@ export function UnusedIndexes() {
                             onClick={() => runAnalysis(true)}
                             disabled={loading}
                             className={`w-full py-2 rounded-lg text-xs font-medium flex items-center justify-center gap-2 border ${
-                                isDark
-                                    ? "border-slate-600 text-slate-300 hover:bg-slate-700"
-                                    : "border-slate-200 text-slate-600 hover:bg-slate-50"
+                                "border-[var(--wb-border)] text-[var(--wb-muted)] hover:bg-[var(--wb-raised)] hover:text-[var(--wb-text)]"
                             }`}
                         >
                             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
@@ -434,40 +430,40 @@ export function UnusedIndexes() {
                     {/* Summary Cards */}
                     {result && (
                         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                            <div className={`p-3 rounded-xl border ${isDark ? "bg-slate-800 border-slate-700" : "bg-white border-slate-200"}`}>
+                            <div className={`p-3 rounded-xl border ${"bg-[var(--wb-surface)] border-[var(--wb-border)]"}`}>
                                 <div className="flex items-center gap-2 mb-1">
                                     <Trash2 className="w-3.5 h-3.5 text-red-500" />
-                                    <span className={`text-[10px] font-bold uppercase tracking-wider ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                                    <span className={`text-[10px] font-bold uppercase tracking-wider ${"text-[var(--wb-muted)]"}`}>
                                         Drop
                                     </span>
                                     <InfoTip isDark={isDark} text="Score 0-9. Index has zero scans, high write cost, and no constraint backing. Safe to drop after monitoring period." />
                                 </div>
                                 <div className="text-xl font-bold text-red-500">{result.summary.drop_candidates}</div>
                             </div>
-                            <div className={`p-3 rounded-xl border ${isDark ? "bg-slate-800 border-slate-700" : "bg-white border-slate-200"}`}>
+                            <div className={`p-3 rounded-xl border ${"bg-[var(--wb-surface)] border-[var(--wb-border)]"}`}>
                                 <div className="flex items-center gap-2 mb-1">
                                     <AlertTriangle className="w-3.5 h-3.5 text-orange-500" />
-                                    <span className={`text-[10px] font-bold uppercase tracking-wider ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                                    <span className={`text-[10px] font-bold uppercase tracking-wider ${"text-[var(--wb-muted)]"}`}>
                                         Disable
                                     </span>
                                     <InfoTip isDark={isDark} text="Score 10-39. Very low usage relative to write overhead. Consider disabling and monitoring before dropping." />
                                 </div>
                                 <div className="text-xl font-bold text-orange-500">{result.summary.disable_candidates}</div>
                             </div>
-                            <div className={`p-3 rounded-xl border ${isDark ? "bg-slate-800 border-slate-700" : "bg-white border-slate-200"}`}>
+                            <div className={`p-3 rounded-xl border ${"bg-[var(--wb-surface)] border-[var(--wb-border)]"}`}>
                                 <div className="flex items-center gap-2 mb-1">
                                     <Eye className="w-3.5 h-3.5 text-blue-500" />
-                                    <span className={`text-[10px] font-bold uppercase tracking-wider ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                                    <span className={`text-[10px] font-bold uppercase tracking-wider ${"text-[var(--wb-muted)]"}`}>
                                         Monitor
                                     </span>
                                     <InfoTip isDark={isDark} text="Score 40-69. Low but non-zero usage. Watch for 14+ days before deciding — may be used by batch jobs or reporting queries." />
                                 </div>
                                 <div className="text-xl font-bold text-blue-500">{result.summary.monitoring}</div>
                             </div>
-                            <div className={`p-3 rounded-xl border ${isDark ? "bg-slate-800 border-slate-700" : "bg-white border-slate-200"}`}>
+                            <div className={`p-3 rounded-xl border ${"bg-[var(--wb-surface)] border-[var(--wb-border)]"}`}>
                                 <div className="flex items-center gap-2 mb-1">
                                     <HardDrive className="w-3.5 h-3.5 text-yellow-500" />
-                                    <span className={`text-[10px] font-bold uppercase tracking-wider ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                                    <span className={`text-[10px] font-bold uppercase tracking-wider ${"text-[var(--wb-muted)]"}`}>
                                         Reclaimable
                                     </span>
                                     <InfoTip isDark={isDark} text="Total disk space used by indexes in Drop + Disable categories. This space is freed when you drop these indexes." />
@@ -551,7 +547,7 @@ export function UnusedIndexes() {
 
                     {/* Index List */}
                     {filteredIndexes.length > 0 && (
-                        <div className={`rounded-xl border overflow-hidden ${isDark ? "bg-slate-800 border-slate-700" : "bg-white border-slate-200"}`}>
+                        <div className={`rounded-xl border overflow-hidden ${"bg-[var(--wb-surface)] border-[var(--wb-border)]"}`}>
                             <div className="divide-y divide-slate-700/50">
                                 {filteredIndexes.map((idx) => {
                                     const isExpanded = expandedIndex === idx.index_name;
@@ -583,7 +579,7 @@ export function UnusedIndexes() {
                                                 {/* Index Info */}
                                                 <div className="flex-1 min-w-0">
                                                     <div className="flex items-center gap-2">
-                                                        <span className={`text-sm font-medium truncate ${isDark ? "text-white" : "text-slate-900"}`}>
+                                                        <span className={`text-sm font-medium truncate ${"text-[var(--wb-text)]"}`}>
                                                             {idx.index_name}
                                                         </span>
                                                         {idx.constraint_type && (
@@ -593,7 +589,7 @@ export function UnusedIndexes() {
                                                         )}
                                                         {getStageBadge(idx.recommended_stage)}
                                                     </div>
-                                                    <div className={`text-xs mt-0.5 ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                                                    <div className={`text-xs mt-0.5 ${"text-[var(--wb-muted)]"}`}>
                                                         {idx.schema_name}.{idx.table_name} &middot; {idx.size_pretty} &middot; {idx.scan_rate_per_day} scans/day
                                                     </div>
                                                 </div>
@@ -628,45 +624,45 @@ export function UnusedIndexes() {
                                             {isExpanded && (
                                                 <div className="mt-3 ml-[52px] space-y-3">
                                                     {/* Score Breakdown */}
-                                                    <div className={`p-3 rounded-lg ${isDark ? "bg-slate-900/50" : "bg-slate-50"}`}>
-                                                        <p className={`text-[10px] font-bold uppercase tracking-wider mb-2 flex items-center gap-1.5 ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                                                    <div className={`p-3 rounded-lg ${"bg-[var(--wb-raised)]"}`}>
+                                                        <p className={`text-[10px] font-bold uppercase tracking-wider mb-2 flex items-center gap-1.5 ${"text-[var(--wb-muted)]"}`}>
                                                             Score Breakdown
                                                             <InfoTip isDark={isDark} text="Usefulness score (0-100) = Scan Rate + Cost-Benefit + Size + Constraint. Higher = more useful. Indexes scoring 70+ are healthy, 40-69 need monitoring, below 40 are candidates for removal." />
                                                         </p>
                                                         <div className="grid grid-cols-4 gap-2 text-xs">
                                                             <div>
-                                                                <div className={`flex items-center gap-1 ${isDark ? "text-slate-500" : "text-slate-400"}`}>
+                                                                <div className={`flex items-center gap-1 ${"text-[var(--wb-muted)]"}`}>
                                                                     Scan Rate
                                                                     <InfoTip isDark={isDark} text="How often this index is used for queries (0-40 pts). Based on idx_scan / days since stats reset. Logarithmic scale: 1 scan/day = 20pts, 10/day = 30pts, 100/day = 40pts. Note: PKs show 0 scans because constraint enforcement doesn't count as a scan." />
                                                                 </div>
-                                                                <div className={`font-bold ${isDark ? "text-white" : "text-slate-800"}`}>
+                                                                <div className={`font-bold ${"text-[var(--wb-text)]"}`}>
                                                                     {idx.score_breakdown.scan_score}/40
                                                                 </div>
                                                             </div>
                                                             <div>
-                                                                <div className={`flex items-center gap-1 ${isDark ? "text-slate-500" : "text-slate-400"}`}>
+                                                                <div className={`flex items-center gap-1 ${"text-[var(--wb-muted)]"}`}>
                                                                     Cost-Benefit
                                                                     <InfoTip isDark={isDark} text="Is this index earning its keep? (0-30 pts). Compares index scans vs table writes (INSERT+UPDATE+DELETE). An index with 0 scans on a write-heavy table = pure overhead. On a read-only table = free to keep." />
                                                                 </div>
-                                                                <div className={`font-bold ${isDark ? "text-white" : "text-slate-800"}`}>
+                                                                <div className={`font-bold ${"text-[var(--wb-text)]"}`}>
                                                                     {idx.score_breakdown.cost_score}/30
                                                                 </div>
                                                             </div>
                                                             <div>
-                                                                <div className={`flex items-center gap-1 ${isDark ? "text-slate-500" : "text-slate-400"}`}>
+                                                                <div className={`flex items-center gap-1 ${"text-[var(--wb-muted)]"}`}>
                                                                     Size
                                                                     <InfoTip isDark={isDark} text="Penalty based on index size (0-10 pts). Smaller unused indexes are less harmful (less cache pollution, less write overhead). <1MB = 10pts, 10MB = 8pts, 100MB = 5pts, >1GB = 0pts." />
                                                                 </div>
-                                                                <div className={`font-bold ${isDark ? "text-white" : "text-slate-800"}`}>
+                                                                <div className={`font-bold ${"text-[var(--wb-text)]"}`}>
                                                                     {idx.score_breakdown.size_score}/10
                                                                 </div>
                                                             </div>
                                                             <div>
-                                                                <div className={`flex items-center gap-1 ${isDark ? "text-slate-500" : "text-slate-400"}`}>
+                                                                <div className={`flex items-center gap-1 ${"text-[var(--wb-muted)]"}`}>
                                                                     Constraint
                                                                     <InfoTip isDark={isDark} text="Bonus for structural indexes (+20 pts). Primary keys, unique constraints, and FK-backing indexes are required for data integrity — they should never be dropped even with 0 scans. These indexes are always locked to 'Active' status." />
                                                                 </div>
-                                                                <div className={`font-bold ${idx.score_breakdown.constraint_bonus > 0 ? "text-purple-500" : isDark ? "text-white" : "text-slate-800"}`}>
+                                                                <div className={`font-bold ${idx.score_breakdown.constraint_bonus > 0 ? "text-purple-500" : "text-[var(--wb-text)]"}`}>
                                                                     +{idx.score_breakdown.constraint_bonus}
                                                                 </div>
                                                             </div>
@@ -674,41 +670,41 @@ export function UnusedIndexes() {
                                                     </div>
 
                                                     {/* Metrics */}
-                                                    <div className={`p-3 rounded-lg ${isDark ? "bg-slate-900/50" : "bg-slate-50"}`}>
-                                                        <p className={`text-[10px] font-bold uppercase tracking-wider mb-2 ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                                                    <div className={`p-3 rounded-lg ${"bg-[var(--wb-raised)]"}`}>
+                                                        <p className={`text-[10px] font-bold uppercase tracking-wider mb-2 ${"text-[var(--wb-muted)]"}`}>
                                                             Raw Metrics
                                                         </p>
                                                         <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
                                                             <div>
-                                                                <div className={`flex items-center gap-1 ${isDark ? "text-slate-500" : "text-slate-400"}`}>
+                                                                <div className={`flex items-center gap-1 ${"text-[var(--wb-muted)]"}`}>
                                                                     Total Scans
                                                                     <InfoTip isDark={isDark} text="pg_stat_user_indexes.idx_scan — counts explicit Index Scan / Index Only Scan plan nodes. Does NOT count constraint enforcement (PK uniqueness checks, FK lookups), so 0 is normal for primary keys." />
                                                                 </div>
-                                                                <div className={`font-mono ${isDark ? "text-white" : "text-slate-800"}`}>
+                                                                <div className={`font-mono ${"text-[var(--wb-text)]"}`}>
                                                                     {idx.idx_scan.toLocaleString()}
                                                                 </div>
                                                             </div>
                                                             <div>
-                                                                <div className={`flex items-center gap-1 ${isDark ? "text-slate-500" : "text-slate-400"}`}>
+                                                                <div className={`flex items-center gap-1 ${"text-[var(--wb-muted)]"}`}>
                                                                     Table Writes
                                                                     <InfoTip isDark={isDark} text="Total INSERT + UPDATE + DELETE on this table since stats reset. Every write must update every index on the table — more indexes = slower writes." />
                                                                 </div>
-                                                                <div className={`font-mono ${isDark ? "text-white" : "text-slate-800"}`}>
+                                                                <div className={`font-mono ${"text-[var(--wb-text)]"}`}>
                                                                     {idx.total_writes.toLocaleString()}
                                                                 </div>
                                                             </div>
                                                             <div>
-                                                                <div className={`flex items-center gap-1 ${isDark ? "text-slate-500" : "text-slate-400"}`}>
+                                                                <div className={`flex items-center gap-1 ${"text-[var(--wb-muted)]"}`}>
                                                                     Read/Write Ratio
                                                                     <InfoTip isDark={isDark} text="idx_scan / total_writes. Values >1 mean the index is read more than written (good). Values near 0 mean the index costs writes but rarely helps reads (bad). -1 means no writes (index is free)." />
                                                                 </div>
-                                                                <div className={`font-mono ${isDark ? "text-white" : "text-slate-800"}`}>
+                                                                <div className={`font-mono ${"text-[var(--wb-text)]"}`}>
                                                                     {idx.write_overhead_ratio === -1 ? "No writes" : idx.write_overhead_ratio.toFixed(4)}
                                                                 </div>
                                                             </div>
                                                             <div>
-                                                                <div className={isDark ? "text-slate-500" : "text-slate-400"}>Index Size</div>
-                                                                <div className={`font-mono ${isDark ? "text-white" : "text-slate-800"}`}>
+                                                                <div className={"text-[var(--wb-muted)]"}>Index Size</div>
+                                                                <div className={`font-mono ${"text-[var(--wb-text)]"}`}>
                                                                     {idx.size_pretty}
                                                                 </div>
                                                             </div>
@@ -763,15 +759,15 @@ export function UnusedIndexes() {
 
                     {/* Empty State */}
                     {!result && !loading && (
-                        <div className={`p-12 text-center rounded-xl border ${isDark ? "bg-slate-800 border-slate-700" : "bg-white border-slate-200"}`}>
+                        <div className={`p-12 text-center rounded-xl border ${"bg-[var(--wb-surface)] border-[var(--wb-border)]"}`}>
                             <TrendingDown className={`w-12 h-12 mx-auto mb-4 ${isDark ? "text-slate-600" : "text-slate-300"}`} />
-                            <h3 className={`text-lg font-medium mb-1 ${isDark ? "text-slate-200" : "text-slate-800"}`}>
+                            <h3 className={`text-lg font-medium mb-1 ${"text-[var(--wb-text)]"}`}>
                                 Index Intelligence
                             </h3>
-                            <p className={`mb-1 text-sm ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                            <p className={`mb-1 text-sm ${"text-[var(--wb-muted)]"}`}>
                                 Score every index by cost-benefit ratio, scan rate, and write overhead.
                             </p>
-                            <p className={`text-xs ${isDark ? "text-slate-500" : "text-slate-400"}`}>
+                            <p className={`text-xs ${"text-[var(--wb-muted)]"}`}>
                                 Identifies drop candidates, flags seasonal indexes, and prevents unsafe drops.
                             </p>
                         </div>
@@ -788,9 +784,7 @@ export function UnusedIndexes() {
                             onClick={fetchTracking}
                             disabled={loadingTracking}
                             className={`flex-1 py-2 rounded-lg text-sm font-medium border flex items-center justify-center gap-2 ${
-                                isDark
-                                    ? "border-slate-600 text-slate-300 hover:bg-slate-700"
-                                    : "border-slate-200 text-slate-600 hover:bg-slate-50"
+                                "border-[var(--wb-border)] text-[var(--wb-muted)] hover:bg-[var(--wb-raised)] hover:text-[var(--wb-text)]"
                             }`}
                         >
                             <RefreshCw className={`w-4 h-4 ${loadingTracking ? "animate-spin" : ""}`} /> Refresh
@@ -830,7 +824,7 @@ export function UnusedIndexes() {
 
                     {/* Tracked Indexes */}
                     {tracking.length > 0 ? (
-                        <div className={`rounded-xl border overflow-hidden ${isDark ? "bg-slate-800 border-slate-700" : "bg-white border-slate-200"}`}>
+                        <div className={`rounded-xl border overflow-hidden ${"bg-[var(--wb-surface)] border-[var(--wb-border)]"}`}>
                             <div className="divide-y divide-slate-700/50">
                                 {tracking.map((entry) => (
                                     <div key={entry.id} className="p-3">
@@ -838,12 +832,12 @@ export function UnusedIndexes() {
                                             {getStageIcon(entry.stage)}
                                             <div className="flex-1 min-w-0">
                                                 <div className="flex items-center gap-2">
-                                                    <span className={`text-sm font-medium truncate ${isDark ? "text-white" : "text-slate-900"}`}>
+                                                    <span className={`text-sm font-medium truncate ${"text-[var(--wb-text)]"}`}>
                                                         {entry.index_name}
                                                     </span>
                                                     {getStageBadge(entry.stage)}
                                                 </div>
-                                                <div className={`text-xs mt-0.5 ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                                                <div className={`text-xs mt-0.5 ${"text-[var(--wb-muted)]"}`}>
                                                     {entry.schema_name}.{entry.table_name} &middot;
                                                     Score: {entry.usefulness_score} &middot;
                                                     Scans at start: {entry.idx_scan_at_start}
@@ -924,12 +918,12 @@ export function UnusedIndexes() {
                             </div>
                         </div>
                     ) : (
-                        <div className={`p-12 text-center rounded-xl border ${isDark ? "bg-slate-800 border-slate-700" : "bg-white border-slate-200"}`}>
+                        <div className={`p-12 text-center rounded-xl border ${"bg-[var(--wb-surface)] border-[var(--wb-border)]"}`}>
                             <Eye className={`w-12 h-12 mx-auto mb-4 ${isDark ? "text-slate-600" : "text-slate-300"}`} />
-                            <h3 className={`text-lg font-medium mb-1 ${isDark ? "text-slate-200" : "text-slate-800"}`}>
+                            <h3 className={`text-lg font-medium mb-1 ${"text-[var(--wb-text)]"}`}>
                                 No Indexes Being Tracked
                             </h3>
-                            <p className={isDark ? "text-slate-400" : "text-slate-500"}>
+                            <p className={"text-[var(--wb-muted)]"}>
                                 Run an analysis first, then start monitoring candidates.
                             </p>
                         </div>

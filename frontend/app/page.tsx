@@ -3,7 +3,8 @@ import { ConnectionWizard } from "@/components/connection-wizard";
 import { ExtensionCheck } from "@/components/extension-check";
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, DatabaseZap } from "lucide-react";
+import { ArrowRight, Check, ShieldCheck } from "lucide-react";
+import { Logomark } from "@/components/layout/logomark";
 import { useAppStore } from "@/store/appStore";
 
 function SeededDemo() {
@@ -51,7 +52,7 @@ function SeededDemo() {
 
   return <section className="wb-surface overflow-hidden">
     <div className="p-5 sm:p-6">
-      <h2 className="text-xl font-semibold tracking-tight">Seeded PostgreSQL demo</h2>
+      <h2 className="text-base font-semibold tracking-tight">Seeded PostgreSQL demo</h2>
       <p className="wb-muted mt-1 max-w-prose text-sm">A real index change on disposable data. No database credentials or AI key required.</p>
       {entry ? (
         <>
@@ -63,7 +64,7 @@ function SeededDemo() {
                 {label: "After deploy", value: entry.after},
               ].map(({label, value}) => <div key={label}>
                 <dt className="wb-muted text-xs">{label}</dt>
-                <dd className="mt-1 text-base font-semibold tracking-tight tabular-nums">{mean(value)}</dd>
+                <dd className="mt-1 font-mono text-base font-medium tracking-tight tabular-nums">{mean(value)}</dd>
               </div>)}
             </dl>
           </div>
@@ -75,6 +76,26 @@ function SeededDemo() {
     </div>
   </section>;
 
+}
+
+const SETUP = ["Connect", "Check access", "Open Monitor"];
+
+function SetupSteps({current}: {current: number}) {
+  return <ol aria-label="Setup" className="flex items-center gap-2 px-1 text-[12.5px]">
+    {SETUP.map((label, i) => {
+      const n = i + 1;
+      const done = n < current;
+      const here = n === current;
+      return <li key={label} aria-current={here ? "step" : undefined} className="flex min-w-0 items-center gap-2">
+        {i > 0 && <span className={`h-px w-4 shrink-0 sm:w-8 ${done || here ? "bg-[var(--wb-accent)]" : "bg-[var(--wb-border-strong)]"}`} aria-hidden="true" />}
+        <span className={`flex size-5 shrink-0 items-center justify-center rounded-full font-mono text-2xs ${
+          done ? "bg-[var(--wb-accent)] text-white" : here ? "border border-[var(--wb-accent)] text-[var(--wb-accent-text)]" : "border wb-rule wb-faint"}`}>
+          {done ? <Check className="size-3" strokeWidth={3} aria-hidden="true" /> : n}
+        </span>
+        <span className={`truncate ${here ? "font-medium" : "wb-muted"}`}>{label}<span className="sr-only">{done ? " (done)" : ""}</span></span>
+      </li>;
+    })}
+  </ol>;
 }
 
 export default function Home() {
@@ -90,23 +111,54 @@ export default function Home() {
   const offerQuickstart = !isConnected && !showForm && !observationOnly && !outcomeDemo;
 
   return (
-    <main className={`workbench min-h-dvh ${theme === "dark" ? "dark" : ""}`}>
-      <div className="mx-auto grid min-h-dvh max-w-6xl items-start gap-6 px-4 py-5 sm:px-8 sm:py-8 lg:grid-cols-[1fr_1.05fr] lg:items-center lg:gap-10">
-        <header className="wb-rail rounded-2xl border p-6 sm:p-8 lg:p-9">
-          <div className="mb-7 flex items-center gap-2.5 sm:mb-10">
-            <span className="wb-mark"><DatabaseZap className="size-[17px]" aria-hidden="true" /></span>
-            <span className="text-sm font-semibold">OptiSchema Slim</span>
+    <main className={`workbench wb-enter min-h-dvh ${theme === "dark" ? "dark" : ""}`}>
+      <div className="mx-auto grid min-h-dvh max-w-6xl items-start gap-6 px-4 py-5 sm:px-8 sm:py-8 lg:grid-cols-[1fr_1fr] lg:items-center lg:gap-14">
+        <header className="flex flex-col p-1 sm:p-2 lg:py-6 lg:pr-6">
+          <div className="mb-10 flex items-center gap-2.5 sm:mb-14">
+            <span className="wb-mark"><Logomark /></span>
+            <span className="text-[13px] font-semibold tracking-tight">OptiSchema <span className="wb-faint font-normal">Slim</span></span>
           </div>
-          <h1 className="text-4xl font-semibold leading-[1.04] tracking-[-.06em] sm:text-5xl lg:text-[3.4rem]">Measure a PostgreSQL change.</h1>
-          <p className="mt-4 max-w-sm text-sm leading-relaxed text-[#c4d7cd] sm:text-base">Find a costly query, compare its execution time across a deploy, and share the evidence in a PR.</p>
+          <h1 className="max-w-[16ch] text-[2rem] font-semibold leading-[1.08] tracking-[-.035em] [text-wrap:balance] sm:text-[2.5rem]">
+            Prove a PostgreSQL change made queries faster.
+          </h1>
+          <p className="wb-muted mt-4 max-w-md text-[14px] leading-relaxed">
+            Find the statement that costs the most, capture its baseline, deploy your fix, and get a before/after you can paste into the PR.
+          </p>
+
+          {/* The product workflow, in order. Each step names the screen that does it.
+              Setup progress lives in the stepper on the right, so the two never blur. */}
+          <p className="wb-eyebrow mt-8 mb-3">How it works</p>
+          <ol className="max-w-md space-y-0 border-l wb-rule">
+            {[
+              {step: "Find", body: "Rank statements by total execution time from pg_stat_statements.", where: "Monitor"},
+              {step: "Track", body: "Mark a statement before you ship. Its baseline window starts now.", where: "Track"},
+              {step: "Compare", body: "After the deploy, mean time per call is compared window to window.", where: "Tracked queries"},
+            ].map((item, i) => (
+              <li key={item.step} className="relative pb-5 pl-5 last:pb-0">
+                <span className="absolute -left-[5px] top-1.5 size-[9px] rounded-full border-2 border-[var(--wb-canvas)] bg-[var(--wb-border-strong)]" aria-hidden="true" />
+                <p className="flex items-baseline gap-2 text-[13px]">
+                  <span className="wb-faint font-mono text-2xs">0{i + 1}</span>
+                  <span className="font-semibold">{item.step}</span>
+                  <span className="wb-faint text-2xs">{item.where}</span>
+                </p>
+                <p className="wb-muted mt-0.5 text-[13px] leading-relaxed">{item.body}</p>
+              </li>
+            ))}
+          </ol>
+
+          <p className="wb-faint mt-8 flex items-center gap-2 text-xs">
+            <ShieldCheck className="size-3.5" aria-hidden="true" />
+            Statistics stay in this instance. AI analysis is optional.
+          </p>
           {!loading && offerQuickstart && <a href="https://github.com/arnab2001/Optischema-Slim/blob/HEAD/demo/query-outcome.md"
-            className="wb-rail-control mt-6 inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium">
-            Seeded demo quickstart <ArrowRight className="size-4" aria-hidden="true" />
+            className="wb-link mt-3 inline-flex items-center gap-1.5 text-[13px] font-medium">
+            No database handy? Seeded demo setup on GitHub <ArrowRight className="size-3.5 -rotate-45" aria-hidden="true" />
           </a>}
         </header>
 
         <div className="min-w-0 space-y-3">
-          {loading ? <p role="status" className="wb-surface wb-muted p-5 text-sm">Checking database connection…</p> : <>
+          {!loading && !outcomeDemo && <SetupSteps current={isConnected && !showForm ? 2 : 1} />}
+          {loading ? <div role="status" aria-label="Checking database connection" className="wb-surface space-y-3 p-5"><div className="wb-skeleton h-4 w-40" /><div className="wb-skeleton h-8 w-full" /><div className="wb-skeleton h-8 w-full" /><div className="wb-skeleton h-8 w-2/3" /></div> : <>
             {outcomeDemo && <SeededDemo />}
 
             {isConnected && !showForm && (outcomeDemo ? (

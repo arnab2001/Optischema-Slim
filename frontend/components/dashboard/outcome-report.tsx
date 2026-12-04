@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { useAppStore } from "@/store/appStore";
+import { chartTheme, tooltipStyle } from "@/lib/chart-theme";
 import { CartesianGrid, Legend, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 type Interval = {start: number; end: number; mean_ms: number|null; calls_per_second: number|null; reason: string|null};
@@ -45,6 +47,8 @@ function markdown(report: Report) {
 }
 
 export function OutcomeReport({id, revision}: {id: number; revision: number}) {
+  const isDark = useAppStore(state => state.theme) === "dark";
+  const ct = chartTheme(isDark);
   const [report, setReport] = useState<Report|null>(null);
   const [message, setMessage] = useState("");
   const [copyStatus, setCopyStatus] = useState("");
@@ -152,15 +156,15 @@ export function OutcomeReport({id, revision}: {id: number; revision: number}) {
           </dl>
           <div className="h-56" aria-label="Latency and call rate over time">
             <ResponsiveContainer width="100%" height="100%"><LineChart data={points}>
-              <CartesianGrid strokeDasharray="3 3"/><XAxis type="number" dataKey="time" domain={[c.before_start,c.after_end]} tickFormatter={t => new Date(t*1000).toLocaleTimeString()}/>
+              <CartesianGrid stroke={ct.grid} vertical={false}/><XAxis type="number" dataKey="time" domain={[c.before_start,c.after_end]} tickFormatter={t => new Date(t*1000).toLocaleTimeString()}/>
               <YAxis yAxisId="latency" unit=" ms" width={76}/><YAxis yAxisId="rate" orientation="right" unit="/s"/>
               <Legend />
-              <Tooltip labelFormatter={t => when(Number(t))}/>
-              <ReferenceArea yAxisId="latency" x1={c.before_start} x2={c.before_end} fill="#60a5fa" fillOpacity={0.12}/>
-              <ReferenceArea yAxisId="latency" x1={c.after_start} x2={c.after_end} fill="#a78bfa" fillOpacity={0.12}/>
+              <Tooltip contentStyle={tooltipStyle(isDark)} labelFormatter={t => when(Number(t))}/>
+              <ReferenceArea yAxisId="latency" x1={c.before_start} x2={c.before_end} fill={ct.baseline} fillOpacity={0.08}/>
+              <ReferenceArea yAxisId="latency" x1={c.after_start} x2={c.after_end} fill={ct.accent} fillOpacity={0.10}/>
               <ReferenceLine yAxisId="latency" x={c.deployed} stroke="currentColor" label="Deployment"/>
-              <Line yAxisId="latency" dataKey="mean_ms" name="Mean ms/call" stroke="#2563eb" isAnimationActive={false}/>
-              <Line yAxisId="rate" dataKey="calls_per_second" name="Calls/s" stroke="#a855f7" strokeDasharray="4 3" isAnimationActive={false}/>
+              <Line yAxisId="latency" dataKey="mean_ms" name="Mean ms/call" stroke={ct.accent} strokeWidth={1.75} dot={false} isAnimationActive={false}/>
+              <Line yAxisId="rate" dataKey="calls_per_second" name="Calls/s" stroke={ct.baseline} dot={false} strokeDasharray="4 3" isAnimationActive={false}/>
             </LineChart></ResponsiveContainer>
           </div>
           <div className="max-h-72 overflow-auto" tabIndex={0} aria-label="Sample intervals">

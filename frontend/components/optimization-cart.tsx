@@ -125,16 +125,14 @@ export function OptimizationCart() {
         <div className="fixed bottom-6 right-6 z-50">
             {/* Expanded Panel */}
             {isOpen && (
-                <div className={`mb-3 w-96 rounded-xl shadow-2xl border overflow-hidden ${isDark
-                    ? "bg-slate-900 border-slate-700"
-                    : "bg-white border-slate-200"
+                <div className={`mb-3 w-96 rounded-xl shadow-2xl border overflow-hidden ${"bg-[var(--wb-surface)] border-[var(--wb-border)]"
                     }`}>
                     {/* Panel Header */}
                     <div className={`flex items-center justify-between px-4 py-3 border-b ${isDark ? "border-slate-700 bg-slate-800/50" : "border-slate-200 bg-slate-50"
                         }`}>
                         <div className="flex items-center gap-2">
                             <ShoppingCart className="w-4 h-4 text-blue-500" />
-                            <span className={`text-sm font-bold ${isDark ? "text-white" : "text-slate-800"}`}>
+                            <span className={`text-sm font-bold ${"text-[var(--wb-text)]"}`}>
                                 Optimization Cart
                             </span>
                             <span className="text-xs text-slate-500">({items.length})</span>
@@ -169,7 +167,7 @@ export function OptimizationCart() {
                                     <p className={`text-xs truncate ${isDark ? "text-slate-300" : "text-slate-700"}`}>
                                         {item.description}
                                     </p>
-                                    <p className={`text-[10px] font-mono truncate mt-0.5 ${isDark ? "text-slate-500" : "text-slate-400"}`}>
+                                    <p className={`text-[10px] font-mono truncate mt-0.5 ${"text-[var(--wb-muted)]"}`}>
                                         {item.sql}
                                     </p>
                                 </div>
@@ -186,7 +184,7 @@ export function OptimizationCart() {
                     {/* Summary & Actions */}
                     <div className={`px-4 py-3 border-t space-y-3 ${isDark ? "border-slate-700 bg-slate-800/30" : "border-slate-200 bg-slate-50/50"}`}>
                         {totalEstimatedImprovement() > 0 && (
-                            <div className={`text-xs ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                            <div className={`text-xs ${"text-[var(--wb-muted)]"}`}>
                                 Total estimated improvement: <span className="font-bold text-green-500">+{totalEstimatedImprovement()}%</span>
                             </div>
                         )}

@@ -1,0 +1,10 @@
+/* Marketing-page-only effects. Kept out of the app bundle on purpose. */
+.animate-shimmer { animation: shimmer 1.5s ease-in-out; }
+.animate-text-shimmer { animation: text-shimmer 3s linear infinite; }
+.animate-gradient-xy { background-size: 200% 200%; animation: gradient-xy 3s ease infinite; }
+.animate-beam-horizontal { animation: beam-horizontal 8s linear infinite; }
+.animate-beam-vertical { animation: beam-vertical 8s linear infinite; }
+@keyframes text-shimmer { 0% { background-position: 200% center; } 100% { background-position: -200% center; } }
+@keyframes gradient-xy { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+@keyframes beam-horizontal { 0% { transform: translateX(-100%); opacity: 0; } 50% { opacity: 1; } 100% { transform: translateX(100%); opacity: 0; } }
+@keyframes beam-vertical { 0% { transform: translateY(-100%); opacity: 0; } 50% { opacity: 1; } 100% { transform: translateY(100%); opacity: 0; } }

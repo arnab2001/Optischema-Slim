@@ -26,6 +26,7 @@ import {
 import { toast } from "sonner";
 import { HealthScoreGauge } from "./health-score-gauge";
 import { IssueCard } from "./issue-card";
+import { DataCoverage, type Visibility } from "@/components/data-coverage";
 
 interface Issue {
     type: "QUERY" | "CONFIG" | "SCHEMA" | "SYSTEM";
@@ -74,6 +75,7 @@ interface ScanResult {
     issues: Issue[];
     scan_timestamp: string;
     score_breakdown?: string[];
+    visibility?: Visibility | null;
     table_bloat: {
         checked: boolean;
         issues: TableBloatIssue[];
@@ -220,20 +222,20 @@ export function HealthDoctor() {
         return `-- Prescription: ${recommendation}\nALTER SYSTEM SET ${setting} = ${value};\nSELECT pg_reload_conf();`;
     };
 
-    const cardClass = `rounded-xl border shadow-sm ${isDark ? "bg-slate-800 border-slate-700" : "bg-white border-slate-200"}`;
+    const cardClass = `rounded-xl border shadow-sm ${"bg-[var(--wb-surface)] border-[var(--wb-border)]"}`;
 
     return (
         <div className="space-y-6">
             {/* Main Header & Gauge */}
             <div className={cardClass}>
-                <div className={`p-4 border-b flex items-center justify-between ${isDark ? "border-slate-700" : "border-slate-200"}`}>
+                <div className={`p-4 border-b flex items-center justify-between ${"border-[var(--wb-border)]"}`}>
                     <div className="flex flex-col">
-                        <h2 className={`text-lg font-semibold flex items-center gap-2 ${isDark ? "text-white" : "text-slate-800"}`}>
+                        <h2 className={`text-lg font-semibold flex items-center gap-2 ${"text-[var(--wb-text)]"}`}>
                             <Activity className="w-5 h-5 text-blue-500" />
                             Health Doctor
                         </h2>
                         {result?.scan_timestamp && (
-                            <div className={`text-xs flex items-center gap-1.5 mt-0.5 ${isDark ? "text-slate-500" : "text-slate-400"}`}>
+                            <div className={`text-xs flex items-center gap-1.5 mt-0.5 ${"text-[var(--wb-muted)]"}`}>
                                 <Clock className="w-3.5 h-3.5" />
                                 <span>Last scan: {new Date(result.scan_timestamp).toLocaleString()}</span>
                             </div>
@@ -242,7 +244,7 @@ export function HealthDoctor() {
                     <div className="flex items-center gap-3">
                         <button
                             onClick={() => setShowHistory(true)}
-                            className={`p-2 rounded-lg transition-colors ${isDark ? "hover:bg-slate-700 text-slate-400" : "hover:bg-slate-100 text-slate-500"}`}
+                            className={`p-2 rounded-lg transition-colors ${"hover:bg-[var(--wb-raised)] text-[var(--wb-muted)]"}`}
                             title="View Scan History"
                         >
                             <History className="w-5 h-5" />
@@ -264,7 +266,7 @@ export function HealthDoctor() {
                 <div className="p-4">
                     {!result && !loading ? (
                         <div className={`p-12 rounded-xl border border-dashed text-center flex flex-col items-center ${isDark ? "border-slate-700 bg-slate-900/50" : "border-slate-200 bg-slate-50/50"}`}>
-                            <Database className={`w-16 h-16 mb-4 opacity-20 ${isDark ? "text-white" : "text-slate-900"}`} />
+                            <Database className={`w-16 h-16 mb-4 opacity-20 ${"text-[var(--wb-text)]"}`} />
                             <h4 className={`text-lg font-semibold mb-2 ${isDark ? "text-slate-300" : "text-slate-700"}`}>Initial Diagnosis Required</h4>
                             <p className={`text-sm mb-8 max-w-sm mx-auto ${isDark ? "text-slate-500" : "text-slate-500"}`}>
                                 The AI Doctor needs a full system scan to identify bloat, connection issues, and configuration bottlenecks.
@@ -300,14 +302,14 @@ export function HealthDoctor() {
                                     </div>
                                     <div>
                                         <div className="flex items-center gap-2">
-                                            <h3 className={`text-base font-bold ${isDark ? "text-white" : "text-slate-900"}`}>
+                                            <h3 className={`text-base font-bold ${"text-[var(--wb-text)]"}`}>
                                                 {result.health_score >= 80 ? "Peak Condition" : result.health_score >= 50 ? "Needs Attention" : "Critical State"}
                                             </h3>
                                             <span className={`text-[10px] uppercase font-bold px-1.5 py-0.5 rounded ${getHealthBgColor(result.health_score)}`}>
                                                 {result.health_score} / 100
                                             </span>
                                         </div>
-                                        <p className={`text-xs ${isDark ? "text-slate-500" : "text-slate-400"}`}>
+                                        <p className={`text-xs ${"text-[var(--wb-muted)]"}`}>
                                             PostgreSQL performance and schema audit
                                         </p>
                                     </div>
@@ -315,8 +317,8 @@ export function HealthDoctor() {
 
                                 <div className="flex items-center gap-4">
                                     <div className="text-right">
-                                        <h4 className={`text-[10px] uppercase tracking-widest font-bold ${isDark ? "text-slate-500" : "text-slate-400"}`}>Total Findings</h4>
-                                        <p className={`text-lg font-mono font-bold ${isDark ? "text-white" : "text-slate-900"}`}>{result.issues?.length || 0}</p>
+                                        <h4 className={`text-[10px] uppercase tracking-widest font-bold ${"text-[var(--wb-muted)]"}`}>Total Findings</h4>
+                                        <p className={`text-lg font-mono font-bold ${"text-[var(--wb-text)]"}`}>{result.issues?.length || 0}</p>
                                     </div>
                                     <div className="h-8 w-px bg-slate-700/50" />
                                     <select
@@ -333,6 +335,8 @@ export function HealthDoctor() {
                                     </select>
                                 </div>
                             </div>
+
+                            <DataCoverage visibility={result.visibility} scope="score" onSwitched={() => setResult(null)} />
 
                             {/* Recent Findings (The Hero) */}
                             <div className="flex-1 overflow-visible">
@@ -392,7 +396,7 @@ export function HealthDoctor() {
                 <div className="fixed inset-0 z-[50] flex justify-end bg-black/20 backdrop-blur-sm animate-in fade-in">
                     <div className={`w-full max-w-md h-full shadow-2xl p-6 flex flex-col ${isDark ? "bg-slate-900 border-l border-slate-700" : "bg-white border-l border-slate-200"} animate-in slide-in-from-right duration-300`}>
                         <div className="flex items-center justify-between mb-6">
-                            <h3 className={`font-bold text-lg ${isDark ? "text-white" : "text-slate-900"}`}>Diagnostic History</h3>
+                            <h3 className={`font-bold text-lg ${"text-[var(--wb-text)]"}`}>Diagnostic History</h3>
                             <button onClick={() => setShowHistory(false)} className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800">
                                 <X className="w-5 h-5" />
                             </button>
@@ -408,7 +412,7 @@ export function HealthDoctor() {
                                     <div
                                         key={scan.id || idx}
                                         onClick={() => { setResult(scan); setShowHistory(false); }}
-                                        className={`p-4 rounded-xl border cursor-pointer hover:ring-2 ring-blue-500/20 transition-all ${isDark ? "bg-slate-800 border-slate-700" : "bg-slate-50 border-slate-200"}`}
+                                        className={`p-4 rounded-xl border cursor-pointer hover:ring-2 ring-blue-500/20 transition-all ${"bg-[var(--wb-raised)] border-[var(--wb-border)]"}`}
                                     >
                                         <div className="flex justify-between items-center mb-2">
                                             <span className={`font-bold ${scan.health_score >= 80 ? "text-green-500" : scan.health_score >= 50 ? "text-yellow-500" : "text-red-500"}`}>
@@ -432,13 +436,13 @@ export function HealthDoctor() {
             {/* SQL Modal */}
             {showSqlModal && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-4 animate-in fade-in duration-300">
-                    <div className={`w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden border ${isDark ? "bg-slate-900 border-slate-700" : "bg-white border-slate-200"}`}>
-                        <div className={`flex items-center justify-between p-5 border-b ${isDark ? "border-slate-800" : "border-slate-200"}`}>
+                    <div className={`w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden border ${"bg-[var(--wb-surface)] border-[var(--wb-border)]"}`}>
+                        <div className={`flex items-center justify-between p-5 border-b ${"border-[var(--wb-border)]"}`}>
                             <div>
-                                <h3 className={`font-bold text-lg ${isDark ? "text-white" : "text-slate-800"}`}>Doctor&apos;s Prescription</h3>
+                                <h3 className={`font-bold text-lg ${"text-[var(--wb-text)]"}`}>Doctor&apos;s Prescription</h3>
                                 <p className="text-xs text-slate-500">Execute this SQL to resolve the identified issue</p>
                             </div>
-                            <button onClick={() => setShowSqlModal(null)} className={`p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                            <button onClick={() => setShowSqlModal(null)} className={`p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors ${"text-[var(--wb-muted)]"}`}>
                                 <X className="w-5 h-5" />
                             </button>
                         </div>

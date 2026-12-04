@@ -1,7 +1,8 @@
 import { OutcomeReport } from "./outcome-report";
 import { useEffect, useRef, useState } from "react";
 
-export const trackingApi = (import.meta.env.VITE_API_URL || "") + "/api/tracking";
+import { trackingApi, trackingKey } from "@/lib/tracking";
+export { trackingApi, trackingKey };
 const fields = {
   before_start: "Baseline starts", before_end: "Baseline ends", deployed: "Deployed at",
   after_start: "Comparison starts", after_end: "Comparison ends",
@@ -294,6 +295,3 @@ export function TrackingPanel({target, targetLabel, previews, requestedId}: {
 
 }
 
-export function trackingKey(query: {queryid: string; userid?: number; toplevel?: boolean | null}) {
-  return JSON.stringify([query.queryid, query.userid, Boolean(query.toplevel)]);
-}

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useConnectionStore } from "@/store/connectionStore";
 import { useAppStore } from "@/store/appStore";
 import type { QueryMetric } from "@/lib/dashboard-math";
+import type { Visibility } from "@/components/data-coverage";
 
 export const queryMetricsApi = import.meta.env.VITE_API_URL || "";
 
@@ -11,10 +12,11 @@ type Metrics = {
   target: string;
   targetLabel: string;
   notice: string;
+  visibility: Visibility | null;
   lastSuccess: Date | null;
   refreshFailed: boolean;
 };
-const empty: Metrics = { metrics: [], totalCount: 0, target: "", targetLabel: "", notice: "", lastSuccess: null, refreshFailed: false };
+const empty: Metrics = { metrics: [], totalCount: 0, target: "", targetLabel: "", notice: "", visibility: null, lastSuccess: null, refreshFailed: false };
 
 export function useQueryMetrics(sampleSize = 50, includeSystem = false) {
   const isConnected = useConnectionStore(state => state.isConnected);
@@ -29,6 +31,7 @@ export function useQueryMetrics(sampleSize = 50, includeSystem = false) {
     const controller = new AbortController();
     request.current = controller;
     setLoading(true);
+    useAppStore.getState().beginRefresh();
     try {
       const params = new URLSearchParams({
         sample_size: String(sampleSize),
@@ -54,12 +57,14 @@ export function useQueryMetrics(sampleSize = 50, includeSystem = false) {
         target: result.target || "",
         targetLabel: result.target_label || "",
         notice: result.notice || "",
+        visibility: result.visibility || null,
         lastSuccess: new Date(),
         refreshFailed: false,
       });
     } catch {
       if (!controller.signal.aborted) setData(current => ({...current, notice: "Could not refresh query metrics. Refresh to retry.", refreshFailed: true}));
     } finally {
+      useAppStore.getState().endRefresh();
       if (!controller.signal.aborted) setLoading(false);
     }
   }, [isConnected, sampleSize, includeSystem]);

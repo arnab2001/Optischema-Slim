@@ -1,6 +1,5 @@
 "use client";
 
-import { AppShell } from "@/components/layout/app-shell";
 import { useAppStore } from "@/store/appStore";
 import { Save, Zap, Clock, Trash2 } from "lucide-react";
 import { useState, useEffect } from "react";
@@ -61,10 +60,10 @@ export default function SavedPage() {
     };
 
     return (
-        <AppShell>
+        <>
             <div className="space-y-6">
                 <div className="flex items-center justify-between">
-                    <h1 className={`text-2xl font-bold ${isDark ? "text-white" : "text-slate-800"}`}>
+                    <h1 className={`text-2xl font-bold ${"text-[var(--wb-text)]"}`}>
                         <Save className="inline-block w-6 h-6 mr-2 -mt-1" />
                         Saved Optimizations
                     </h1>
@@ -75,13 +74,13 @@ export default function SavedPage() {
                         <div className="w-6 h-6 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
                     </div>
                 ) : saved.length === 0 ? (
-                    <div className={`text-center py-12 rounded-xl border ${isDark ? "bg-slate-800 border-slate-700" : "bg-white border-slate-200"
+                    <div className={`text-center py-12 rounded-xl border ${"bg-[var(--wb-surface)] border-[var(--wb-border)]"
                         }`}>
                         <Zap className={`w-12 h-12 mx-auto mb-4 ${isDark ? "text-slate-600" : "text-slate-300"}`} />
-                        <p className={isDark ? "text-slate-400" : "text-slate-500"}>
+                        <p className={"text-[var(--wb-muted)]"}>
                             No saved optimizations yet
                         </p>
-                        <p className={`text-sm mt-1 ${isDark ? "text-slate-500" : "text-slate-400"}`}>
+                        <p className={`text-sm mt-1 ${"text-[var(--wb-muted)]"}`}>
                             Analyze queries and save the results to view them here
                         </p>
                     </div>
@@ -90,13 +89,13 @@ export default function SavedPage() {
                         {saved.map((opt) => (
                             <div
                                 key={opt.id}
-                                className={`p-4 rounded-xl border ${isDark ? "bg-slate-800 border-slate-700" : "bg-white border-slate-200"
+                                className={`p-4 rounded-xl border ${"bg-[var(--wb-surface)] border-[var(--wb-border)]"
                                     }`}
                             >
                                 <div className="flex items-start justify-between mb-3">
                                     <div className="flex items-center gap-2">
                                         {getTierBadge(opt.tier)}
-                                        <span className={`text-xs ${isDark ? "text-slate-500" : "text-slate-400"}`}>
+                                        <span className={`text-xs ${"text-[var(--wb-muted)]"}`}>
                                             <Clock className="inline-block w-3 h-3 mr-1" />
                                             {new Date(opt.createdAt).toLocaleDateString()}
                                         </span>
@@ -129,6 +128,6 @@ export default function SavedPage() {
                     </div>
                 )}
             </div>
-        </AppShell>
+        </>
     );
 }

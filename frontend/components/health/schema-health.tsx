@@ -216,14 +216,14 @@ export function SchemaHealth() {
             {/* Header */}
             <div className="flex items-center justify-between">
                 <div>
-                    <h2 className={`text-xl font-bold ${isDark ? "text-white" : "text-slate-900"}`}>
+                    <h2 className={`text-xl font-bold ${"text-[var(--wb-text)]"}`}>
                         Schema Health
                     </h2>
-                    <p className={`text-sm flex items-center gap-2 ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                    <p className={`text-sm flex items-center gap-2 ${"text-[var(--wb-muted)]"}`}>
                         Detect schema design issues that impact performance
                         {result?._cached && result._cache_age_seconds != null && (
                             <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium ${
-                                isDark ? "bg-slate-700 text-slate-400" : "bg-slate-100 text-slate-500"
+                                "bg-[var(--wb-raised)] text-[var(--wb-muted)]"
                             }`}>
                                 <Clock className="w-2.5 h-2.5" />
                                 cached {formatCacheAge(result._cache_age_seconds)}
@@ -237,9 +237,7 @@ export function SchemaHealth() {
                             onClick={() => runAnalysis(true)}
                             disabled={loading}
                             className={`px-3 py-2 rounded-lg text-xs font-medium flex items-center gap-1.5 border ${
-                                isDark
-                                    ? "border-slate-600 text-slate-300 hover:bg-slate-700"
-                                    : "border-slate-200 text-slate-600 hover:bg-slate-50"
+                                "border-[var(--wb-border)] text-[var(--wb-muted)] hover:bg-[var(--wb-raised)] hover:text-[var(--wb-text)]"
                             }`}
                         >
                             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
@@ -269,7 +267,7 @@ export function SchemaHealth() {
             {/* ── AI Summary Card ─────────────────────────────────────────── */}
             {aiSummary?.success && aiSummary.summary && (
                 <div className={`rounded-xl border overflow-hidden ${
-                    isDark ? "bg-slate-800 border-slate-700" : "bg-white border-slate-200"
+                    "bg-[var(--wb-surface)] border-[var(--wb-border)]"
                 }`}>
                     {/* AI Summary Header */}
                     <div
@@ -283,19 +281,19 @@ export function SchemaHealth() {
                             <div>
                                 <div className="flex items-center gap-2">
                                     <Sparkles className="w-4 h-4 text-purple-500" />
-                                    <span className={`text-sm font-bold ${isDark ? "text-white" : "text-slate-900"}`}>
+                                    <span className={`text-sm font-bold ${"text-[var(--wb-text)]"}`}>
                                         AI Assessment
                                     </span>
                                     {aiSummary._cached && aiSummary._cache_age_seconds != null && (
                                         <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium ${
-                                            isDark ? "bg-slate-700 text-slate-400" : "bg-slate-100 text-slate-500"
+                                            "bg-[var(--wb-raised)] text-[var(--wb-muted)]"
                                         }`}>
                                             <Clock className="w-2.5 h-2.5" />
                                             {formatCacheAge(aiSummary._cache_age_seconds)}
                                         </span>
                                     )}
                                 </div>
-                                <p className={`text-xs mt-0.5 ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                                <p className={`text-xs mt-0.5 ${"text-[var(--wb-muted)]"}`}>
                                     {aiSummary.summary.one_liner}
                                 </p>
                             </div>
@@ -305,7 +303,7 @@ export function SchemaHealth() {
                                 onClick={(e) => { e.stopPropagation(); fetchAiSummary(true); }}
                                 disabled={aiLoading}
                                 className={`p-1.5 rounded-md ${
-                                    isDark ? "hover:bg-slate-700 text-slate-400" : "hover:bg-slate-100 text-slate-500"
+                                    "hover:bg-[var(--wb-raised)] text-[var(--wb-muted)]"
                                 }`}
                                 title="Refresh AI summary"
                             >
@@ -321,18 +319,18 @@ export function SchemaHealth() {
 
                     {/* AI Summary Body */}
                     {aiExpanded && (
-                        <div className={`px-4 pb-4 space-y-4 border-t ${isDark ? "border-slate-700" : "border-slate-200"}`}>
+                        <div className={`px-4 pb-4 space-y-4 border-t ${"border-[var(--wb-border)]"}`}>
                             {/* Priorities */}
                             {aiSummary.summary.priorities.length > 0 && (
                                 <div className="pt-4">
-                                    <h4 className={`text-xs font-bold uppercase tracking-wider mb-3 ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                                    <h4 className={`text-xs font-bold uppercase tracking-wider mb-3 ${"text-[var(--wb-muted)]"}`}>
                                         Top Priorities
                                     </h4>
                                     <div className="space-y-2">
                                         {aiSummary.summary.priorities.map((p, i) => {
                                             const effort = getEffortLabel(p.effort);
                                             return (
-                                                <div key={i} className={`p-3 rounded-lg ${isDark ? "bg-slate-900/50" : "bg-slate-50"}`}>
+                                                <div key={i} className={`p-3 rounded-lg ${"bg-[var(--wb-raised)]"}`}>
                                                     <div className="flex items-start gap-3">
                                                         <div className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-black flex-shrink-0 ${
                                                             i === 0 ? "bg-red-500/20 text-red-400" :
@@ -343,7 +341,7 @@ export function SchemaHealth() {
                                                         </div>
                                                         <div className="flex-1 min-w-0">
                                                             <div className="flex items-center gap-2 flex-wrap">
-                                                                <span className={`text-sm font-medium ${isDark ? "text-white" : "text-slate-900"}`}>
+                                                                <span className={`text-sm font-medium ${"text-[var(--wb-text)]"}`}>
                                                                     {p.title}
                                                                 </span>
                                                                 <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${getImpactColor(p.impact)}`}>
@@ -353,7 +351,7 @@ export function SchemaHealth() {
                                                                     {effort.label}
                                                                 </span>
                                                             </div>
-                                                            <p className={`text-xs mt-1 ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                                                            <p className={`text-xs mt-1 ${"text-[var(--wb-muted)]"}`}>
                                                                 {p.description}
                                                             </p>
                                                         </div>
@@ -413,10 +411,10 @@ export function SchemaHealth() {
             {/* AI Summary Loading State */}
             {aiLoading && !aiSummary && (
                 <div className={`p-6 rounded-xl border flex items-center justify-center gap-3 ${
-                    isDark ? "bg-slate-800 border-slate-700" : "bg-white border-slate-200"
+                    "bg-[var(--wb-surface)] border-[var(--wb-border)]"
                 }`}>
                     <RefreshCw className="w-4 h-4 animate-spin text-purple-500" />
-                    <span className={`text-sm ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                    <span className={`text-sm ${"text-[var(--wb-muted)]"}`}>
                         Generating AI assessment...
                     </span>
                 </div>
@@ -440,56 +438,56 @@ export function SchemaHealth() {
             {/* Summary Cards */}
             {result && (
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                    <div className={`p-4 rounded-xl border ${isDark ? "bg-slate-800 border-slate-700" : "bg-white border-slate-200"}`}>
+                    <div className={`p-4 rounded-xl border ${"bg-[var(--wb-surface)] border-[var(--wb-border)]"}`}>
                         <div className="flex items-center gap-2 mb-2">
                             <Package className="w-4 h-4 text-blue-500" />
-                            <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                            <span className={`text-xs font-bold uppercase tracking-wider ${"text-[var(--wb-muted)]"}`}>
                                 Tables
                             </span>
                         </div>
-                        <div className={`text-2xl font-bold ${isDark ? "text-white" : "text-slate-800"}`}>
+                        <div className={`text-2xl font-bold ${"text-[var(--wb-text)]"}`}>
                             {result.summary.total_tables}
                         </div>
-                        <div className={`text-xs mt-1 ${isDark ? "text-slate-500" : "text-slate-400"}`}>
+                        <div className={`text-xs mt-1 ${"text-[var(--wb-muted)]"}`}>
                             {result.summary.tables_with_issues} with issues
                         </div>
                     </div>
 
-                    <div className={`p-4 rounded-xl border ${isDark ? "bg-slate-800 border-slate-700" : "bg-white border-slate-200"}`}>
+                    <div className={`p-4 rounded-xl border ${"bg-[var(--wb-surface)] border-[var(--wb-border)]"}`}>
                         <div className="flex items-center gap-2 mb-2">
                             <AlertTriangle className="w-4 h-4 text-red-500" />
-                            <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                            <span className={`text-xs font-bold uppercase tracking-wider ${"text-[var(--wb-muted)]"}`}>
                                 Critical (P0)
                             </span>
                         </div>
                         <div className="text-2xl font-bold text-red-500">{result.summary.p0_count}</div>
-                        <div className={`text-xs mt-1 ${isDark ? "text-slate-500" : "text-slate-400"}`}>
+                        <div className={`text-xs mt-1 ${"text-[var(--wb-muted)]"}`}>
                             Requires immediate attention
                         </div>
                     </div>
 
-                    <div className={`p-4 rounded-xl border ${isDark ? "bg-slate-800 border-slate-700" : "bg-white border-slate-200"}`}>
+                    <div className={`p-4 rounded-xl border ${"bg-[var(--wb-surface)] border-[var(--wb-border)]"}`}>
                         <div className="flex items-center gap-2 mb-2">
                             <FileWarning className="w-4 h-4 text-orange-500" />
-                            <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                            <span className={`text-xs font-bold uppercase tracking-wider ${"text-[var(--wb-muted)]"}`}>
                                 High (P1)
                             </span>
                         </div>
                         <div className="text-2xl font-bold text-orange-500">{result.summary.p1_count}</div>
-                        <div className={`text-xs mt-1 ${isDark ? "text-slate-500" : "text-slate-400"}`}>
+                        <div className={`text-xs mt-1 ${"text-[var(--wb-muted)]"}`}>
                             Optimization opportunities
                         </div>
                     </div>
 
-                    <div className={`p-4 rounded-xl border ${isDark ? "bg-slate-800 border-slate-700" : "bg-white border-slate-200"}`}>
+                    <div className={`p-4 rounded-xl border ${"bg-[var(--wb-surface)] border-[var(--wb-border)]"}`}>
                         <div className="flex items-center gap-2 mb-2">
                             <Info className="w-4 h-4 text-yellow-500" />
-                            <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                            <span className={`text-xs font-bold uppercase tracking-wider ${"text-[var(--wb-muted)]"}`}>
                                 Medium (P2)
                             </span>
                         </div>
                         <div className="text-2xl font-bold text-yellow-500">{result.summary.p2_count}</div>
-                        <div className={`text-xs mt-1 ${isDark ? "text-slate-500" : "text-slate-400"}`}>
+                        <div className={`text-xs mt-1 ${"text-[var(--wb-muted)]"}`}>
                             Consider reviewing
                         </div>
                     </div>
@@ -498,9 +496,9 @@ export function SchemaHealth() {
 
             {/* Issues List */}
             {result && result.issues.length > 0 && (
-                <div className={`rounded-xl border ${isDark ? "bg-slate-800 border-slate-700" : "bg-white border-slate-200"}`}>
-                    <div className={`p-4 border-b ${isDark ? "border-slate-700" : "border-slate-200"}`}>
-                        <h3 className={`text-sm font-bold ${isDark ? "text-white" : "text-slate-900"}`}>
+                <div className={`rounded-xl border ${"bg-[var(--wb-surface)] border-[var(--wb-border)]"}`}>
+                    <div className={`p-4 border-b ${"border-[var(--wb-border)]"}`}>
+                        <h3 className={`text-sm font-bold ${"text-[var(--wb-text)]"}`}>
                             Detected Issues ({result.issues.length})
                         </h3>
                     </div>
@@ -521,10 +519,10 @@ export function SchemaHealth() {
                                         <div className="flex-1 min-w-0">
                                             <div className="flex items-start justify-between gap-2">
                                                 <div className="flex-1">
-                                                    <h4 className={`text-sm font-medium ${isDark ? "text-white" : "text-slate-900"}`}>
+                                                    <h4 className={`text-sm font-medium ${"text-[var(--wb-text)]"}`}>
                                                         {issue.message}
                                                     </h4>
-                                                    <p className={`text-xs mt-1 ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                                                    <p className={`text-xs mt-1 ${"text-[var(--wb-muted)]"}`}>
                                                         {getTypeLabel(issue.type)} &middot; {issue.table}
                                                     </p>
                                                 </div>
@@ -540,8 +538,8 @@ export function SchemaHealth() {
                                     {/* Issue Details (Expanded) */}
                                     {isExpanded && (
                                         <div className="mt-4 ml-8 space-y-3">
-                                            <div className={`p-3 rounded-lg ${isDark ? "bg-slate-900/50" : "bg-slate-50"}`}>
-                                                <p className={`text-xs font-bold uppercase tracking-wider mb-1 ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                                            <div className={`p-3 rounded-lg ${"bg-[var(--wb-raised)]"}`}>
+                                                <p className={`text-xs font-bold uppercase tracking-wider mb-1 ${"text-[var(--wb-muted)]"}`}>
                                                     Impact
                                                 </p>
                                                 <p className={`text-sm ${isDark ? "text-slate-300" : "text-slate-700"}`}>
@@ -559,7 +557,7 @@ export function SchemaHealth() {
                                             </div>
 
                                             {Object.keys(issue.metadata).length > 0 && (
-                                                <details className={`text-xs ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                                                <details className={`text-xs ${"text-[var(--wb-muted)]"}`}>
                                                     <summary className="cursor-pointer hover:text-blue-500">
                                                         Technical Details
                                                     </summary>
@@ -579,12 +577,12 @@ export function SchemaHealth() {
 
             {/* No Issues State */}
             {result && result.issues.length === 0 && (
-                <div className={`p-12 text-center rounded-xl border ${isDark ? "bg-slate-800 border-slate-700" : "bg-white border-slate-200"}`}>
+                <div className={`p-12 text-center rounded-xl border ${"bg-[var(--wb-surface)] border-[var(--wb-border)]"}`}>
                     <CheckCircle2 className={`w-12 h-12 mx-auto mb-4 ${isDark ? "text-green-400" : "text-green-500"}`} />
-                    <h3 className={`text-lg font-medium mb-1 ${isDark ? "text-slate-200" : "text-slate-800"}`}>
+                    <h3 className={`text-lg font-medium mb-1 ${"text-[var(--wb-text)]"}`}>
                         Schema Looks Good!
                     </h3>
-                    <p className={isDark ? "text-slate-400" : "text-slate-500"}>
+                    <p className={"text-[var(--wb-muted)]"}>
                         No critical schema design issues detected across {result.summary.total_tables} tables.
                     </p>
                 </div>
@@ -592,12 +590,12 @@ export function SchemaHealth() {
 
             {/* Empty State */}
             {!result && !loading && (
-                <div className={`p-12 text-center rounded-xl border ${isDark ? "bg-slate-800 border-slate-700" : "bg-white border-slate-200"}`}>
+                <div className={`p-12 text-center rounded-xl border ${"bg-[var(--wb-surface)] border-[var(--wb-border)]"}`}>
                     <Database className={`w-12 h-12 mx-auto mb-4 ${isDark ? "text-slate-600" : "text-slate-300"}`} />
-                    <h3 className={`text-lg font-medium mb-1 ${isDark ? "text-slate-200" : "text-slate-800"}`}>
+                    <h3 className={`text-lg font-medium mb-1 ${"text-[var(--wb-text)]"}`}>
                         Ready to Analyze
                     </h3>
-                    <p className={`mb-4 ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                    <p className={`mb-4 ${"text-[var(--wb-muted)]"}`}>
                         Click "Run Analysis" to scan your database schema for design issues.
                     </p>
                 </div>

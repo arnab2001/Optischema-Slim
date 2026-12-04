@@ -1,6 +1,5 @@
 import { Link, useLocation } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
-import { AppShell } from "@/components/layout/app-shell";
 import { TrackingPanel, trackingKey } from "@/components/dashboard/tracking-panel";
 import { useQueryMetrics } from "@/hooks/useQueryMetrics";
 import { useConnectionStore } from "@/store/connectionStore";
@@ -13,7 +12,7 @@ export default function TrackedQueriesPage() {
     ? [[trackingKey(query), query.tracking_preview] as const] : []));
 
   return (
-    <AppShell>
+    <>
       <div className="wb-page wb-report-page space-y-4">
         <Link to="/dashboard#query-explorer" className="wb-link inline-flex items-center gap-2 text-sm">
           <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Find queries in Monitor
@@ -32,6 +31,6 @@ export default function TrackedQueriesPage() {
           </>
         )}
       </div>
-    </AppShell>
+    </>
   );
 }

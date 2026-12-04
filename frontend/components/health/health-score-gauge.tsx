@@ -14,15 +14,15 @@ export function HealthScoreGauge({ score, loading, compact = false }: HealthScor
     const isDark = theme === "dark";
 
     // Color logic
-    let color = "text-green-500";
-    let strokeColor = "#22c55e"; // green-500
+    let color = "text-[var(--wb-positive)]";
+    let strokeColor = "var(--wb-positive)";
 
     if (score < 50) {
-        color = "text-red-500";
-        strokeColor = "#ef4444"; // red-500
+        color = "text-[var(--wb-negative)]";
+        strokeColor = "var(--wb-negative)";
     } else if (score < 80) {
-        color = "text-yellow-500";
-        strokeColor = "#eab308"; // yellow-500
+        color = "text-[var(--wb-heat)]";
+        strokeColor = "var(--wb-heat)";
     }
 
     // SVG Gauge Calculations
@@ -58,9 +58,8 @@ export function HealthScoreGauge({ score, loading, compact = false }: HealthScor
                                 cy={radius}
                             />
                             <circle
-                                stroke={strokeColor}
                                 strokeDasharray={circumference + " " + circumference}
-                                style={{ strokeDashoffset, transition: "stroke-dashoffset 1.5s cubic-bezier(0.4, 0, 0.2, 1)" }}
+                                style={{ stroke: strokeColor, strokeDashoffset, transition: "stroke-dashoffset 700ms cubic-bezier(0.2, 0.8, 0.2, 1)" }}
                                 strokeWidth={stroke}
                                 strokeLinecap="round"
                                 fill="transparent"
@@ -75,7 +74,7 @@ export function HealthScoreGauge({ score, loading, compact = false }: HealthScor
                                 {score}
                             </span>
                             {!compact && (
-                                <span className={`text-[10px] uppercase tracking-widest font-bold mt-1 ${isDark ? "text-slate-500" : "text-slate-400"}`}>
+                                <span className={`text-[10px] uppercase tracking-widest font-bold mt-1 ${"text-[var(--wb-muted)]"}`}>
                                     SCORE
                                 </span>
                             )}

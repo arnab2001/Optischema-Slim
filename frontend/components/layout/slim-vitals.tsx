@@ -2,8 +2,8 @@
 
 import { useAppStore } from "@/store/appStore";
 import { useConnectionStore } from "@/store/connectionStore";
-import { Zap, Activity, Database, Info } from "lucide-react";
 import { useEffect, useState } from "react";
+import type * as React from "react";
 
 interface MetricStatus {
     value: number | null;
@@ -19,10 +19,8 @@ interface Vitals {
 
 export function SlimVitals() {
     const { isConnected } = useConnectionStore();
-    const { theme, isLiveMode } = useAppStore();
-    const isDark = theme === "dark";
+    const { isLiveMode } = useAppStore();
     const [vitals, setVitals] = useState<Vitals | null>(null);
-    const [loading, setLoading] = useState(false);
 
     const fetchData = async () => {
         if (!isConnected) return;
@@ -58,52 +56,30 @@ export function SlimVitals() {
 
     if (!isConnected || !vitals) return null;
 
-    const getCacheColor = (val: number | null) => {
-        if (val === null) return "text-slate-400";
-        if (val >= 99) return "text-green-500";
-        if (val >= 90) return "text-yellow-500";
-        return "text-red-500";
-    };
-
-    const getConnColor = (active: number, max: number) => {
+    // Tone follows the token meanings: positive = healthy, heat = watch it, negative = act.
+    const cacheTone = (val: number | null) =>
+        val === null ? "wb-faint" : val >= 99 ? "text-[var(--wb-positive)]" : val >= 90 ? "text-[var(--wb-heat)]" : "text-[var(--wb-negative)]";
+    const connTone = (active: number, max: number) => {
         const percent = (active / max) * 100;
-        if (percent > 80) return "text-red-500";
-        if (percent > 50) return "text-yellow-500";
-        return "text-green-500";
+        return percent > 80 ? "text-[var(--wb-negative)]" : percent > 50 ? "text-[var(--wb-heat)]" : "";
     };
+    const qps = vitals.qps.status === "ok" && vitals.qps.value != null ? vitals.qps.value.toFixed(1) : "–";
+    const cache = vitals.cache_hit_ratio.value;
+    const active = vitals.active_connections.value ?? 0;
+    const max = vitals.max_connections.value ?? 100;
+
+    const cell = (label: string, value: React.ReactNode, title: string, tone = "") => (
+        <div className="flex items-baseline gap-1.5 px-3 first:pl-0 last:pr-0" title={title}>
+            <span className="wb-faint text-2xs uppercase tracking-wide">{label}</span>
+            <span className={`font-mono text-xs font-medium tabular-nums ${tone}`}>{value}</span>
+        </div>
+    );
 
     return (
-        <div className="hidden md:flex items-center gap-6 px-4 py-1.5 rounded-full bg-slate-100/50 dark:bg-slate-800/50 border border-slate-200/50 dark:border-slate-700/50">
-            {/* QPS */}
-            <div className="flex items-center gap-1.5" title="Average rate since statistics reset or server start. Uses query calls, with transaction counts as a fallback.">
-                <Zap className="w-3.5 h-3.5 text-blue-500" />
-                <span className={`text-xs font-bold tabular-nums ${isDark ? "text-slate-200" : "text-slate-700"}`}>
-                    {vitals.qps.status === "ok" && vitals.qps.value != null ? vitals.qps.value.toFixed(1) : "–"}
-                </span>
-                <span className="text-[10px] font-medium text-slate-500 uppercase">avg /s</span>
-            </div>
-
-            <div className="w-px h-3 bg-slate-300 dark:bg-slate-600" />
-
-            {/* Cache */}
-            <div className="flex items-center gap-1.5" title="Cache Hit Ratio">
-                <Activity className={`w-3.5 h-3.5 ${getCacheColor(vitals.cache_hit_ratio.value)}`} />
-                <span className={`text-xs font-bold tabular-nums ${isDark ? "text-slate-200" : "text-slate-700"}`}>
-                    {vitals.cache_hit_ratio.value?.toFixed(1) || "0"}%
-                </span>
-                <span className="text-[10px] font-medium text-slate-500 uppercase">cache</span>
-            </div>
-
-            <div className="w-px h-3 bg-slate-300 dark:bg-slate-600" />
-
-            {/* Connections */}
-            <div className="flex items-center gap-1.5" title="Active Connections">
-                <Database className={`w-3.5 h-3.5 ${getConnColor(vitals.active_connections.value || 0, vitals.max_connections.value || 100)}`} />
-                <span className={`text-xs font-bold tabular-nums ${isDark ? "text-slate-200" : "text-slate-700"}`}>
-                    {vitals.active_connections.value}/{vitals.max_connections.value}
-                </span>
-                <span className="text-[10px] font-medium text-slate-500 uppercase">conn</span>
-            </div>
+        <div className="mr-1 hidden items-center divide-x divide-[var(--wb-border)] lg:flex" aria-label="Database vitals">
+            {cell("qps", qps, "Average queries per second since statistics reset or server start.")}
+            {cell("cache", cache == null ? "–" : `${cache.toFixed(1)}%`, "Shared buffer cache hit ratio. Below 99% means reads are going to disk.", cacheTone(cache))}
+            {cell("conn", <>{active}<span className="wb-faint">/{max}</span></>, "Active connections out of max_connections.", connTone(active, max))}
         </div>
     );
 }

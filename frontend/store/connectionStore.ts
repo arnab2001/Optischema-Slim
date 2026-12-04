@@ -8,6 +8,12 @@ interface ConnectionState {
     isConnected: boolean;
     observationOnly: boolean;
     outcomeDemo: boolean;
+    /** OptiSchema's backend runs in a container, so `localhost` there is not this machine. */
+    inContainer: boolean;
+    /** Database the live connection uses; the sidebar re-reads its label when this changes. */
+    database: string | null;
+    /** Set when OptiSchema moved a "postgres" connection to the database where the workload runs. */
+    redirectedFrom: { from: string; share: number } | null;
     connectionString: string | null;
     connectionStatus: 'idle' | 'connecting' | 'connected' | 'error';
     errorMessage: string | null;
@@ -24,6 +30,9 @@ export const useConnectionStore = create<ConnectionState>((set) => ({
     isConnected: false,
     observationOnly: false,
     outcomeDemo: false,
+    inContainer: false,
+    database: null,
+    redirectedFrom: null,
     connectionString: null,
     connectionStatus: 'idle',
     errorMessage: null,
@@ -43,7 +52,10 @@ export const useConnectionStore = create<ConnectionState>((set) => ({
                     isConnected: data.connected,
                     connectionStatus: data.connected ? 'connected' : 'idle',
                     observationOnly: Boolean(data.observation_only),
-                    outcomeDemo: Boolean(data.outcome_demo)
+                    outcomeDemo: Boolean(data.outcome_demo),
+                    inContainer: Boolean(data.in_container),
+                    database: data.current_config?.database ?? null,
+                    redirectedFrom: data.redirected_from ?? null,
                 });
             }
         } catch {

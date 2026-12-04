@@ -61,15 +61,15 @@ export function calculateDashboardStats(queries: QueryMetric[]) {
     return {
         totalTime,
         loadSplit: [
-            { name: 'SELECT', value: readCalls, fill: '#3b82f6' },
-            { name: 'INSERT / UPDATE / DELETE', value: writeCalls, fill: '#ef4444' },
-            { name: 'Other', value: otherCalls, fill: '#64748b' }
+            { name: 'SELECT', value: readCalls, fill: '#3a80c4' },
+            { name: 'INSERT / UPDATE / DELETE', value: writeCalls, fill: '#87b9e3' },
+            { name: 'Other', value: otherCalls, fill: '#9aa3ae' }
         ],
         latencyHistogram: [
-            { name: '<10ms', count: buckets.fast, fill: '#22c55e', label: 'Fast' }, // Green
-            { name: '10-100ms', count: buckets.mod, fill: '#3b82f6', label: 'Moderate' }, // Blue
-            { name: '100ms-1s', count: buckets.slow, fill: '#f59e0b', label: 'Slow' }, // Orange
-            { name: '>1s', count: buckets.critical, fill: '#ef4444', label: 'Critical' }, // Red
+            { name: '<10ms', count: buckets.fast, fill: '#9aa3ae', label: 'Fast' }, // heat ramp: hotter = slower
+            { name: '10-100ms', count: buckets.mod, fill: '#f0c987', label: 'Moderate' },
+            { name: '100ms-1s', count: buckets.slow, fill: '#e39a35', label: 'Slow' },
+            { name: '>1s', count: buckets.critical, fill: '#c8551f', label: 'Critical' },
         ],
         timeConsumed: topTables
     };

@@ -39,7 +39,7 @@ export function VerificationCard({ result }: VerificationCardProps) {
             <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-2">
                     <Zap className="w-4 h-4 text-blue-500" />
-                    <span className={`text-xs font-bold uppercase tracking-widest ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                    <span className={`text-xs font-bold uppercase tracking-widest ${"text-[var(--wb-muted)]"}`}>
                         Sandbox Result
                     </span>
                 </div>
@@ -54,7 +54,7 @@ export function VerificationCard({ result }: VerificationCardProps) {
             <div className="flex items-center justify-between gap-6">
                 <div className="flex items-center gap-4 flex-1">
                     <div className="space-y-1">
-                        <div className={`text-[10px] uppercase font-semibold ${isDark ? "text-slate-500" : "text-slate-400"}`}>Baseline</div>
+                        <div className={`text-[10px] uppercase font-semibold ${"text-[var(--wb-muted)]"}`}>Baseline</div>
                         <div className={`text-sm font-mono font-medium ${isDark ? "text-slate-300" : "text-slate-700"}`}>
                             {result.cost_before.toFixed(1)}
                         </div>
@@ -63,15 +63,15 @@ export function VerificationCard({ result }: VerificationCardProps) {
                     <ArrowRight className={`w-4 h-4 ${isDark ? "text-slate-700" : "text-slate-300"}`} />
 
                     <div className="space-y-1">
-                        <div className={`text-[10px] uppercase font-semibold ${isDark ? "text-slate-500" : "text-slate-400"}`}>Simulated</div>
-                        <div className={`text-sm font-mono font-bold ${isDark ? "text-white" : "text-slate-900"}`}>
+                        <div className={`text-[10px] uppercase font-semibold ${"text-[var(--wb-muted)]"}`}>Simulated</div>
+                        <div className={`text-sm font-mono font-bold ${"text-[var(--wb-text)]"}`}>
                             {result.cost_after.toFixed(1)}
                         </div>
                     </div>
                 </div>
 
                 <div className="text-right">
-                    <div className={`text-[10px] uppercase font-bold mb-1 ${isDark ? "text-slate-500" : "text-slate-400"}`}>Improvement</div>
+                    <div className={`text-[10px] uppercase font-bold mb-1 ${"text-[var(--wb-muted)]"}`}>Improvement</div>
                     <div className={`text-2xl font-black ${result.improvement_percent > 0 ? "text-green-500" : "text-slate-400"}`}>
                         {result.improvement_percent > 0 ? "▼" : ""} {result.improvement_percent.toFixed(1)}%
                     </div>
