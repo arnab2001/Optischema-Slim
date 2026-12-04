@@ -1,0 +1,40 @@
+# Disposable PostgreSQL for the smoke test only. Data is lost when the pod goes.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: smoke-postgres
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: smoke-postgres
+  template:
+    metadata:
+      labels:
+        app: smoke-postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+          args: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements"]
+          env:
+            - name: POSTGRES_PASSWORD
+              value: smoke-test-only
+            - name: POSTGRES_DB
+              value: smoke_app
+          ports:
+            - containerPort: 5432
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "smoke_app"]
+            periodSeconds: 2
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: smoke-postgres
+spec:
+  selector:
+    app: smoke-postgres
+  ports:
+    - port: 5432

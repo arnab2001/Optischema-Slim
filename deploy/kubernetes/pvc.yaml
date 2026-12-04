@@ -1,0 +1,10 @@
+# Tracked queries, samples and reports live in one SQLite file on this volume.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: optischema-history
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 1Gi

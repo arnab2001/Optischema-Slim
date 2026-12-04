@@ -3,6 +3,7 @@ Main FastAPI application for OptiSchema backend.
 Provides health endpoints, CORS configuration.
 """
 
+import asyncio
 import logging
 import os
 import time
@@ -44,6 +45,27 @@ async def _decommission_snapshot_loop():
             logger.warning(f"Auto decommission snapshot failed: {e}")
 
 
+async def connect_configured_database(url, connect=None, sleep=asyncio.sleep, max_delay=30, wait_first=False):
+    """Connect to DATABASE_URL, retrying with backoff until PostgreSQL accepts.
+
+    An always-on instance (for example a Kubernetes pod) can start before its
+    database is reachable. Without retries it would stay disconnected until restarted.
+    """
+    connect = connect or connection_manager.connect
+    delay = 1
+    if wait_first:
+        await sleep(delay)
+        delay = min(delay * 2, max_delay)
+    while True:
+        success, error = await connect(url)
+        if success:
+            logger.info("Connected to the configured database")
+            return
+        logger.error(f"Could not connect to the configured database: {error} Retrying in {delay}s.")
+        await sleep(delay)
+        delay = min(delay * 2, max_delay)
+
+
 @asynccontextmanager
 async def _lifespan(app: FastAPI):
     """Application lifespan manager."""
@@ -53,20 +75,22 @@ async def _lifespan(app: FastAPI):
     # Initialize SQLite database
     await init_db()
 
-    # Auto-connect if DATABASE_URL is provided (e.g. for Quickstart Demo)
+    # Connect to DATABASE_URL when it is set. The first attempt finishes before the
+    # app serves requests; if it fails, keep retrying in the background.
+    connect_task = None
     if settings.database_url:
         logger.info("Connecting to the configured database")
         success, error = await connection_manager.connect(settings.database_url)
         if success:
-            logger.info("Successfully auto-connected to target database")
+            logger.info("Connected to the configured database")
         else:
-            logger.error(f"Failed to auto-connect to database: {error}")
+            logger.error(f"Could not connect to the configured database: {error} Retrying in the background.")
+            connect_task = asyncio.create_task(connect_configured_database(settings.database_url, wait_first=True))
     else:
         # Target database connection will be established when user provides credentials
         logger.info("Target database connection will be established when user provides credentials")
 
     # Start background task for decommission snapshots (every 24h)
-    import asyncio
     from services.collector import collection_loop
     collector = asyncio.create_task(collection_loop())
     snapshot_task = asyncio.create_task(_decommission_snapshot_loop())
@@ -79,9 +103,10 @@ async def _lifespan(app: FastAPI):
 
         # Shutdown
         logger.info("Shutting down OptiSchema backend...")
-        snapshot_task.cancel()
-        collector.cancel()
-        await asyncio.gather(collector, snapshot_task, return_exceptions=True)
+        tasks = [t for t in (collector, snapshot_task, connect_task) if t]
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
 
         # Close target database connection pool
         await connection_manager.disconnect()

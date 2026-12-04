@@ -57,7 +57,7 @@ kubectl get secret -n NAMESPACE CLUSTER-app -o jsonpath='{.data.password}' | bas
 
 The application user usually sees only its own statements. Ask a cluster administrator to grant it `pg_read_all_stats`, or create a [monitoring role](#permissions).
 
-A port-forward stops when your laptop sleeps or the pod restarts, and OptiSchema collects samples only while it can reach the database. For a multi-day comparison, keep both running, or run OptiSchema inside the cluster, which is the next planned milestone (see the [roadmap](product/roadmap.md#next-milestones)).
+A port-forward stops when your laptop sleeps or the pod restarts, and OptiSchema collects samples only while it can reach the database. For a multi-day comparison, [run OptiSchema inside the cluster](../deploy/kubernetes/README.md) and connect it to `CLUSTER-rw.NAMESPACE.svc` directly.
 
 ## Managed services
 

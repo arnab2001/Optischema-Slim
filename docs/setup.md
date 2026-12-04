@@ -1,11 +1,12 @@
 # Set up OptiSchema Slim
 
-This guide covers four ways to run OptiSchema, what a healthy first connection looks like, and how to upgrade or remove it. To connect your own database, continue with [Connect a database](connect-database.md).
+This guide covers five ways to run OptiSchema, what a healthy first connection looks like, and how to upgrade or remove it. To connect your own database, continue with [Connect a database](connect-database.md).
 
 | You want to | Use | Needs |
 |---|---|---|
 | See a finished before/after report in a few minutes | [Seeded demo with Docker](#seeded-demo-with-docker) | Docker with Compose |
 | Use it on your own database | [Run the image](#run-the-image) | Docker |
+| Keep collecting for days without your laptop | [Run in Kubernetes](#run-in-kubernetes) | A Kubernetes cluster that can reach the database |
 | Use it with local PostgreSQL binaries instead of Docker | [Seeded demo without Docker](#seeded-demo-without-docker) | PostgreSQL 14+ server binaries, uv, npm |
 | Change the code | [Local development](#local-development) | Python 3.11, Node.js 20+ |
 
@@ -63,6 +64,17 @@ Each release publishes `ghcr.io/arnab2001/optischema-slim` for amd64 and arm64:
 | `0.3.0-rc1`, for example | A release candidate. Never tagged `latest`. |
 
 To build the image from a checkout instead, run `docker build -t optischema-slim .` and use `optischema-slim` wherever these guides show the `ghcr.io` image.
+
+## Run in Kubernetes
+
+To compare windows across days, run one instance next to the database so collection does not stop when your laptop sleeps. [deploy/kubernetes](../deploy/kubernetes/README.md) has the manifests: one replica, a volume for history, the connection string from a Secret, and observation-only mode.
+
+```sh
+kubectl create namespace optischema
+kubectl create secret generic optischema-database -n optischema --from-literal=url="$DATABASE_URL"
+kubectl apply -k deploy/kubernetes
+kubectl port-forward -n optischema svc/optischema 8080
+```
 
 ## Seeded demo without Docker
 

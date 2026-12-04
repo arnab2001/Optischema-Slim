@@ -1,0 +1,19 @@
+# One always-on OptiSchema instance. Apply with: kubectl apply -k deploy/kubernetes
+# Create the optischema-database Secret first (see secret.example.yaml).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: optischema
+resources:
+  - namespace.yaml
+  - pvc.yaml
+  - deployment.yaml
+  - service.yaml
+# Pin a release for an always-on install, for example newTag: "0.3.0".
+images:
+  - name: ghcr.io/arnab2001/optischema-slim
+    newTag: latest
+labels:
+  - pairs:
+      app.kubernetes.io/name: optischema
+      app.kubernetes.io/part-of: optischema
+    includeSelectors: true
