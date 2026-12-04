@@ -149,3 +149,27 @@ def test_redacted_tracking_preview():
 
     assert tracking_preview("SELECT 'secret' FROM orders -- private comment") == "SELECT · orders"
     assert tracking_preview("SET PASSWORD = 'secret'") is None
+
+
+@pytest.mark.asyncio
+async def test_window_samples_after_deployment_are_the_earliest(tmp_path, monkeypatch):
+    """Comparison windows start right after warmup, so the bridge to the baseline stays short."""
+    from routers.tracking import recent_samples
+    from services.collector import store_samples
+    monkeypatch.setattr(storage, "DB_PATH", str(tmp_path / "history.sqlite"))
+    await storage.init_db()
+    track_id = await save_track("target", "17", 10, True)
+    await store_samples([(track_id, at, "m", "e", at, at, None, 30, track_id, 0) for at in (10, 20, 30, 40)])
+    assert [r["at"] for r in await recent_samples(track_id, start=15, earliest=True)] == [20, 30]
+    assert [r["at"] for r in await recent_samples(track_id, start=15)] == [30, 40]
+
+
+@pytest.mark.parametrize("site,origin,status", [
+    ("cross-site", "https://evil.example", 403), ("same-site", "http://localhost:3000", 403),
+    ("same-origin", None, 200), ("same-site", "http://localhost:5173", 200)])
+def test_browser_writes_from_other_sites_are_refused(site, origin, status):
+    from fastapi.testclient import TestClient
+    from main import app
+    headers = {"sec-fetch-site": site, **({"origin": origin} if origin else {})}
+    response = TestClient(app).post("/api/does-not-exist", headers=headers)
+    assert (response.status_code == 403) is (status == 403)

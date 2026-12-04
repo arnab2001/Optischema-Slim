@@ -84,13 +84,15 @@ async def active_track(track_id):
     return dict(row)
 
 
-async def recent_samples(track_id, start=None, end=None):
+async def recent_samples(track_id, start=None, end=None, earliest=False):
+    """Two samples in [start, end], oldest first: the latest two, or the first two with earliest=True."""
+    order = "ASC" if earliest else "DESC"
     async with aiosqlite.connect(storage.DB_PATH) as db:
         db.row_factory = aiosqlite.Row
-        rows = await (await db.execute("""SELECT * FROM query_samples
-            WHERE track_id=? AND at BETWEEN ? AND ? ORDER BY at DESC LIMIT 2""",
+        rows = await (await db.execute(f"""SELECT * FROM query_samples
+            WHERE track_id=? AND at BETWEEN ? AND ? ORDER BY at {order} LIMIT 2""",
             (track_id, start if start is not None else -float("inf"), end if end is not None else float("inf")))).fetchall()
-        return rows[::-1]
+        return rows if earliest else rows[::-1]
 
 
 class TrackingState(BaseModel):
@@ -197,7 +199,8 @@ async def suggest_windows(track_id: int, warmup: int = Query(default=0, ge=0, le
         return {"windows": None, "detail": "Mark the deployment to suggest windows."}
     marker = change["deployed"]
     before = await recent_samples(track_id, end=marker)
-    after = await recent_samples(track_id, start=marker + warmup)
+    # The first samples after warmup, so the bridge back to the baseline stays short.
+    after = await recent_samples(track_id, start=marker + warmup, earliest=True)
     for label, samples in (("Baseline", before), ("Comparison", after)):
         if len(samples) < 2:
             return {"windows": None, "detail": f"{label} needs at least two samples."}

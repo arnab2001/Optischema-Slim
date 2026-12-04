@@ -74,6 +74,8 @@ async def disconnect_database():
     """
     Disconnect from the current database.
     """
+    if settings.observation_only:
+        raise HTTPException(403, "Set DATABASE_URL and restart to change an observation-only connection.")
     await connection_manager.disconnect()
     return ConnectionResponse(success=True, message="Disconnected successfully")
 
@@ -236,6 +238,8 @@ async def delete_saved_connection_endpoint(connection_id: int):
     """
     Delete a saved connection.
     """
+    if settings.observation_only:
+        raise HTTPException(403, "Set DATABASE_URL and restart to change an observation-only connection.")
     try:
         await delete_saved_connection(connection_id)
         return {"success": True, "message": "Connection deleted successfully"}

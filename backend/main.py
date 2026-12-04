@@ -120,9 +120,10 @@ app.add_middleware(CORSMiddleware, allow_origins=ALLOWED_ORIGINS, allow_methods=
 @app.middleware("http")
 async def reject_cross_site_writes(request, call_next):
     """CORS only hides responses; a page on another site can still fire a bodiless POST such as
-    /api/connection/disconnect. Browsers label those requests, so refuse them."""
+    /api/connection/disconnect. Browsers label those requests, so refuse them. Another port on
+    localhost is "same-site", not "cross-site", so both labels count unless the origin is allowed."""
     if (request.method not in ("GET", "HEAD", "OPTIONS")
-            and request.headers.get("sec-fetch-site") == "cross-site"
+            and request.headers.get("sec-fetch-site") in ("cross-site", "same-site")
             and request.headers.get("origin") not in ALLOWED_ORIGINS):
         return JSONResponse({"detail": "Cross-site requests cannot change OptiSchema."}, status_code=403)
     return await call_next(request)

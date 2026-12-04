@@ -53,6 +53,9 @@ async def analyze_query(request: AnalyzeRequest):
     from services.tracking import target_id
     config = connection_manager.get_connection_config() or {}
     identity = target_id(pool)
+    # Without pg_control_system the server has no stable identity; fall back to its address.
+    if not identity and pool is connection_manager.current_pool() and config.get("host"):
+        identity = [config.get("host"), config.get("port"), config.get("database")]
     cache_key = json.dumps([_query_cache_key(request.query), identity, config.get("username")]) if identity else None
 
     # Check cache (skip for benchmark requests — those need fresh results)

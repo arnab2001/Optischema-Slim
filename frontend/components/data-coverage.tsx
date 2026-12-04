@@ -26,7 +26,7 @@ export function useSwitchDatabase(onSwitched?: () => void) {
       });
       if (!res.ok) {
         const body = await res.json().catch(() => null);
-        setError(body?.detail || `Could not connect to ${database}. The previous connection is still active.`);
+        setError((typeof body?.message === "string" && body.message) || `Could not connect to ${database}. The previous connection is still active.`);
         return;
       }
       await syncStatus();

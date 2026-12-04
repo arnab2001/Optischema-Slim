@@ -76,7 +76,7 @@ async def collect(run, cadence):
                        extract(epoch FROM statement_timestamp())::float8 AS observed_at,
                        inet_server_addr()::text AS address, inet_server_port() AS port,
                        pg_postmaster_start_time()::text AS started,
-                       i.stats_reset::text, i.dealloc, to_jsonb(s)->>'stats_since' AS since
+                       i.stats_reset::text, to_jsonb(s)->>'stats_since' AS since
                 FROM pg_stat_statements s CROSS JOIN pg_stat_statements_info i
                 WHERE s.dbid=(SELECT oid FROM pg_database WHERE datname=current_database())
                   AND s.queryid=ANY($1::bigint[])
@@ -88,7 +88,10 @@ async def collect(run, cadence):
                 samples.append((t["id"], at, None, None, None, None, "Statement missing or inaccessible", cadence, t["id"], t["generation"]))
                 continue
             member = json.dumps([r["address"], r["port"], r["started"]])
-            epoch = json.dumps([run, t["generation"], r["stats_reset"], r["since"] or r["dealloc"]])
+            # stats_since (PG17+) marks a re-created entry. Older servers only expose dealloc, which
+            # counts evictions of any statement, so it would split intervals on every busy server;
+            # there a re-created entry shows as falling counters instead (outcomes.counter_discontinuity).
+            epoch = json.dumps([run, t["generation"], r["stats_reset"], r["since"]])
             samples.append((t["id"], r["observed_at"], member, epoch, r["calls"], r["total_exec_time"], None, cadence, t["id"], t["generation"]))
     except Exception as exc:
         logger.warning("Query collection failed (%s)", type(exc).__name__)

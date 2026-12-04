@@ -152,7 +152,7 @@ export function ConnectionWizard({ onConnect }: ConnectionWizardProps) {
         }).catch(() => null);
         if (saveRes && !saveRes.ok) {
           const body = await saveRes.json().catch(() => ({}));
-          setSaveNote(typeof body.detail === "object" ? body.detail?.message : body.detail || "The connection works but was not saved.");
+          setSaveNote((typeof body.message === "string" && body.message) || "The connection works but was not saved.");
         }
       }
       onConnect();
