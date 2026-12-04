@@ -1,0 +1,40 @@
+name: Report a problem
+description: Something failed, showed a wrong number, or did not match the docs.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Include the exact message OptiSchema showed. Leave out passwords and private host names.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+  - type: input
+    id: version
+    attributes:
+      label: OptiSchema version or commit
+      placeholder: v0.2.0
+  - type: input
+    id: postgres
+    attributes:
+      label: PostgreSQL version and where it runs
+      placeholder: PostgreSQL 16 on Amazon RDS
+  - type: dropdown
+    id: runs
+    attributes:
+      label: How do you run OptiSchema?
+      options:
+        - Docker image
+        - Seeded demo
+        - Local development (make dev)
+        - Other

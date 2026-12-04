@@ -14,6 +14,7 @@ import {
     Plus,
     Check,
     Search,
+    MessageSquare,
     type LucideIcon,
 } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
@@ -53,6 +54,9 @@ export const navGroups: { label: string; items: NavItem[] }[] = [
         ],
     },
 ];
+
+// Feedback decides what gets built next; the form asks where the database runs and what would help.
+const FEEDBACK_URL = "https://github.com/arnab2001/Optischema-Slim/issues/new?template=feedback.yml";
 
 const settingsItem: NavItem = { href: "/settings", label: "Settings", icon: Settings, hint: "G S" };
 
@@ -218,6 +222,13 @@ export function Sidebar({compact = false}: {compact?: boolean}) {
 
             <div className="space-y-0.5 border-t wb-rule p-2">
                 {renderLink(settingsItem)}
+                <a href={FEEDBACK_URL} target="_blank" rel="noreferrer"
+                    aria-label={isSidebarCollapsed ? "Share feedback (opens GitHub)" : undefined}
+                    title={isSidebarCollapsed ? "Share feedback" : "Opens a GitHub issue form"}
+                    className={`wb-nav-link flex h-8 items-center gap-2.5 rounded-md ${isSidebarCollapsed ? "justify-center" : "px-2"}`}>
+                    <MessageSquare className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    {!isSidebarCollapsed && <span className="text-[13px]">Share feedback</span>}
+                </a>
                 {!compact && <button type="button" onClick={toggleSidebar} aria-label={collapsed ? "Expand navigation" : "Collapse navigation"}
                     title={collapsed ? "Expand navigation" : undefined}
                     className={`wb-nav-link flex h-8 w-full items-center gap-2.5 rounded-md ${collapsed ? "justify-center" : "px-2"}`}>
