@@ -1,43 +1,15 @@
 import { useState } from "react";
-import { ArrowRight, Check, Copy, Loader2 } from "lucide-react";
+import { ArrowRight, Loader2 } from "lucide-react";
+import { CopySql } from "@/components/ui/copy-sql";
+import { formatShare } from "@/lib/format";
+import { coverageGap, type Visibility } from "@/lib/visibility";
 import { useConnectionStore } from "@/store/connectionStore";
 
-/** Measured by the backend from pg_stat_statements, which reports every row's database and role
- *  even when the connected role cannot read its SQL. */
-export interface Visibility {
-  database: string;
-  role: string;
-  /** Share of the server's statement time spent in the connected database. */
-  here_share: number;
-  /** Share of this database's time run by roles whose SQL is hidden from this connection. */
-  hidden_share: number;
-  hidden_roles: string[];
-  significant: boolean;
-  grant_sql: string | null;
-  elsewhere: { database: string; share: number; visible_share: number } | null;
-}
 
-export const coverageGap = (v?: Visibility | null) => !!v && (!!v.elsewhere || v.significant);
-
-const pct = (share: number) => share > 0 && share < 0.01 ? "under 1%" : `${Math.round(share * 100)}%`;
 const apiUrl = import.meta.env.VITE_API_URL || "";
 
-function Roles({ roles }: { roles: string[] }) {
+export function RoleList({ roles }: { roles: string[] }) {
   return <>{roles.slice(0, 3).map((role, i) => <span key={role}>{i > 0 && ", "}<code className="wb-mono">{role}</code></span>)}{roles.length > 3 && " and others"}</>;
-}
-
-export function GrantSql({ sql }: { sql: string }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <div className="mt-2 flex max-w-xl items-center gap-2 rounded-md border wb-rule bg-[var(--wb-sunken)] py-1 pl-2.5 pr-1">
-      <code className="wb-mono min-w-0 flex-1 truncate text-xs" title={sql}>{sql}</code>
-      <button type="button" aria-label={`Copy: ${sql}`}
-        onClick={() => void navigator.clipboard?.writeText(sql).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); })}
-        className="wb-icon-control size-7 shrink-0">
-        {copied ? <Check className="size-3.5 text-[var(--wb-positive)]" aria-hidden="true" /> : <Copy className="size-3.5" aria-hidden="true" />}
-      </button>
-    </div>
-  );
 }
 
 /** Reconnects to another database on the same server with the same credentials. */
@@ -93,12 +65,12 @@ export function DataCoverage({ visibility: v, onSwitched, scope = "list" }: {
     <section aria-label="Data coverage" className="rounded-lg bg-[var(--wb-heat-weak)] px-4 py-3 text-[13px]">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <p className="font-medium">
-          {what} <span className="wb-mono">{pct(listed)}</span> of the statement time on this server.
+          {what} <span className="wb-mono">{formatShare(listed)}</span> of the statement time on this server.
         </p>
         <ul className="wb-muted flex flex-wrap gap-x-3 text-xs">
           {segments.map(s => (
             <li key={s.key} className="flex items-center gap-1.5">
-              <span className={`size-2 rounded-sm ${s.tone}`} aria-hidden="true" />{s.label} <span className="wb-mono">{pct(s.share)}</span>
+              <span className={`size-2 rounded-sm ${s.tone}`} aria-hidden="true" />{s.label} <span className="wb-mono">{formatShare(s.share)}</span>
             </li>
           ))}
         </ul>
@@ -113,9 +85,9 @@ export function DataCoverage({ visibility: v, onSwitched, scope = "list" }: {
             <p>
               <strong className="font-medium">Wrong database.</strong>{" "}
               <span className="wb-muted">
-                {pct(v.elsewhere.share)} of this server's statement time runs in <code className="wb-mono">{v.elsewhere.database}</code>.
+                {formatShare(v.elsewhere.share)} of this server's statement time runs in <code className="wb-mono">{v.elsewhere.database}</code>.
                 You are connected to <code className="wb-mono">{v.database}</code>. Role <code className="wb-mono">{v.role}</code> can read{" "}
-                {v.elsewhere.visible_share >= 0.995 ? "all" : pct(v.elsewhere.visible_share)} of the statement time in <code className="wb-mono">{v.elsewhere.database}</code>.
+                {v.elsewhere.visible_share >= 0.995 ? "all" : formatShare(v.elsewhere.visible_share)} of the statement time in <code className="wb-mono">{v.elsewhere.database}</code>.
               </span>
             </p>
             {!observationOnly && (
@@ -132,12 +104,12 @@ export function DataCoverage({ visibility: v, onSwitched, scope = "list" }: {
             <p>
               <strong className="font-medium">Hidden by permissions.</strong>{" "}
               <span className="wb-muted">
-                {pct(v.hidden_share)} of the time in <code className="wb-mono">{v.database}</code> comes from <Roles roles={v.hidden_roles} />.
+                {formatShare(v.hidden_share)} of the time in <code className="wb-mono">{v.database}</code> comes from <RoleList roles={v.hidden_roles} />.
                 PostgreSQL counts their statements but shows their SQL only to roles with <code className="wb-mono">pg_read_all_stats</code>,
                 so they are left out{scope === "score" ? " of findings" : ""}. To include them, an administrator can run:
               </span>
             </p>
-            {v.grant_sql && <GrantSql sql={v.grant_sql} />}
+            {v.grant_sql && <CopySql sql={v.grant_sql} />}
           </div>
         )}
       </div>

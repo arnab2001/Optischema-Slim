@@ -135,7 +135,7 @@ export function CommandPalette() {
                 className="wb-popover relative w-full max-w-lg overflow-hidden"
                 onKeyDown={event => {
                     if (event.key === "Escape") { event.preventDefault(); setOpen(false); }
-                    else if (event.key === "ArrowDown") { event.preventDefault(); setActive(a => Math.min(a + 1, results.length - 1)); }
+                    else if (event.key === "ArrowDown") { event.preventDefault(); setActive(a => Math.max(0, Math.min(a + 1, results.length - 1))); }
                     else if (event.key === "ArrowUp") { event.preventDefault(); setActive(a => Math.max(a - 1, 0)); }
                     else if (event.key === "Enter") { event.preventDefault(); run(groups.flatMap(g => g.items)[active]); }
                 }}>

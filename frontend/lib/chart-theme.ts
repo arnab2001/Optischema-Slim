@@ -6,7 +6,6 @@
  * accent:     interaction + "after" in before/after comparisons.
  * baseline:   neutral. "Before" is context, not a judgement.
  */
-export const heatRamp = ["#9aa3ae", "#f0c987", "#e39a35", "#c8551f"] as const;
 
 export function chartTheme(isDark: boolean) {
   return isDark ? {

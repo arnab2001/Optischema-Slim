@@ -1,8 +1,6 @@
 
 "use client";
 
-import { useAppStore } from "@/store/appStore";
-
 interface HealthScoreGaugeProps {
     score: number;
     loading?: boolean;
@@ -10,9 +8,6 @@ interface HealthScoreGaugeProps {
 }
 
 export function HealthScoreGauge({ score, loading, compact = false }: HealthScoreGaugeProps) {
-    const { theme } = useAppStore();
-    const isDark = theme === "dark";
-
     // Color logic
     let color = "text-[var(--wb-positive)]";
     let strokeColor = "var(--wb-positive)";
@@ -38,7 +33,7 @@ export function HealthScoreGauge({ score, loading, compact = false }: HealthScor
             <div className="relative flex items-center justify-center" style={{ width: size, height: size }}>
                 {loading ? (
                     <div className="flex flex-col items-center gap-1">
-                        <div className={`animate-spin rounded-full ${compact ? "h-6 w-6 border-b" : "h-12 w-12 border-b-2"} ${isDark ? "border-blue-500" : "border-blue-600"}`}></div>
+                        <div className={`animate-spin rounded-full ${compact ? "h-6 w-6 border-b" : "h-12 w-12 border-b-2"} border-[var(--wb-accent)]`}></div>
                         {!compact && <span className="text-[10px] uppercase tracking-wider font-semibold opacity-50">Analyzing...</span>}
                     </div>
                 ) : (
@@ -50,7 +45,7 @@ export function HealthScoreGauge({ score, loading, compact = false }: HealthScor
                             className="transform -rotate-90"
                         >
                             <circle
-                                stroke={isDark ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.05)"}
+                                stroke="var(--wb-sunken)"
                                 strokeWidth={stroke}
                                 fill="transparent"
                                 r={normalizedRadius}
@@ -74,7 +69,7 @@ export function HealthScoreGauge({ score, loading, compact = false }: HealthScor
                                 {score}
                             </span>
                             {!compact && (
-                                <span className={`text-[10px] uppercase tracking-widest font-bold mt-1 ${"text-[var(--wb-muted)]"}`}>
+                                <span className="text-[10px] uppercase tracking-widest font-bold mt-1 text-[var(--wb-muted)]">
                                     SCORE
                                 </span>
                             )}

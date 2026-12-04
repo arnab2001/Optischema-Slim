@@ -97,9 +97,9 @@ export function ConnectionWizard({ onConnect }: ConnectionWizardProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [host]);
 
-  // Pasting a full URL into the host field is a common slip; treat it as the URL it is.
   useEffect(() => setError(null), [url, fields]);
 
+  // Pasting a full URL into the host field is a common slip; treat it as the URL it is.
   const onHostPaste = (event: React.ClipboardEvent<HTMLInputElement>) => {
     const text = event.clipboardData.getData("text");
     const fromUrl = /^postgres(ql)?:\/\//i.test(text.trim()) && parseUrl(text);
@@ -136,16 +136,17 @@ export function ConnectionWizard({ onConnect }: ConnectionWizardProps) {
         throw new Error(typeof detail === "object" && detail ? detail.message ?? JSON.stringify(detail) : detail || res.statusText || "Failed to connect");
       }
 
-      setConnected(true);
       setConnectionString(connectionString);
-      setConnectionStatus("connected");
+      // The server may have moved a "postgres" connection to the workload's database.
+      await useConnectionStore.getState().syncStatus();
+      const liveDatabase = useConnectionStore.getState().database;
 
       if (save && parsed) {
         const saveRes = await fetch(`${apiUrl}/api/connection/save`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            name: name.trim() || parsed.host, host: parsed.host, port: parsed.port, database: parsed.database,
+            name: name.trim() || parsed.host, host: parsed.host, port: parsed.port, database: liveDatabase ?? parsed.database,
             username: parsed.user, password: parsed.password, ssl: parsed.ssl || isRds(parsed.host),
           }),
         }).catch(() => null);

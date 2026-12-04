@@ -1,7 +1,7 @@
 "use client";
 
 import { useAppStore } from "@/store/appStore";
-import { X, Copy, ExternalLink, Code, BarChart3, Table2, Zap, Info, Play, ShoppingCart, Check } from "lucide-react";
+import { X, Copy, ExternalLink, Code, BarChart3, Zap, Info, Play, ShoppingCart, Check } from "lucide-react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useState, useEffect } from "react";
 import { toast } from "sonner";
@@ -28,7 +28,7 @@ interface InspectorSheetProps {
     onCloseFocus: () => void;
 }
 
-type Tab = "sql" | "plan" | "stats";
+type Tab = "sql" | "plan";
 
 // ── Plan Summary Bar ─────────────────────────────────────────────────────────
 
@@ -74,34 +74,34 @@ function PlanSummaryBar({ plan, analysisResult }: { plan: any; analysisResult: a
     const hasSuggestion = analysisResult?.suggestion?.sql;
 
     return (
-        <div className="px-4 py-3 border-b border-slate-800 bg-slate-900/60 space-y-2">
+        <div className="px-4 py-3 border-b border-[var(--wb-border)] bg-[var(--wb-raised)] space-y-2">
             {/* Cost Breakdown */}
             <div className="flex items-center gap-3 text-[10px] font-mono">
-                <span className="text-slate-500 uppercase font-bold tracking-wider">Cost</span>
-                <div className="flex-1 h-2 rounded-full overflow-hidden flex bg-slate-800">
-                    {totals.scan > 0 && <div className="bg-blue-500 h-full" style={{ width: `${pct(totals.scan)}%` }} title={`Scan: ${pct(totals.scan)}%`} />}
-                    {totals.join > 0 && <div className="bg-yellow-500 h-full" style={{ width: `${pct(totals.join)}%` }} title={`Join: ${pct(totals.join)}%`} />}
-                    {totals.sort > 0 && <div className="bg-purple-500 h-full" style={{ width: `${pct(totals.sort)}%` }} title={`Sort: ${pct(totals.sort)}%`} />}
-                    {totals.aggregate > 0 && <div className="bg-pink-500 h-full" style={{ width: `${pct(totals.aggregate)}%` }} title={`Aggregate: ${pct(totals.aggregate)}%`} />}
-                    {totals.other > 0 && <div className="bg-slate-600 h-full" style={{ width: `${pct(totals.other)}%` }} title={`Other: ${pct(totals.other)}%`} />}
+                <span className="text-[var(--wb-faint)] uppercase font-bold tracking-wider">Cost</span>
+                <div className="flex-1 h-2 rounded-full overflow-hidden flex bg-[var(--wb-sunken)]">
+                    {totals.scan > 0 && <div className="bg-[var(--wb-accent)] h-full" style={{ width: `${pct(totals.scan)}%` }} title={`Scan: ${pct(totals.scan)}%`} />}
+                    {totals.join > 0 && <div className="bg-[var(--wb-heat-bar)] h-full" style={{ width: `${pct(totals.join)}%` }} title={`Join: ${pct(totals.join)}%`} />}
+                    {totals.sort > 0 && <div className="bg-[var(--wb-muted)] h-full" style={{ width: `${pct(totals.sort)}%` }} title={`Sort: ${pct(totals.sort)}%`} />}
+                    {totals.aggregate > 0 && <div className="bg-[var(--wb-faint)] h-full" style={{ width: `${pct(totals.aggregate)}%` }} title={`Aggregate: ${pct(totals.aggregate)}%`} />}
+                    {totals.other > 0 && <div className="bg-[var(--wb-border-strong)] h-full" style={{ width: `${pct(totals.other)}%` }} title={`Other: ${pct(totals.other)}%`} />}
                 </div>
-                <span className="text-slate-400 tabular-nums">{totalCost.toFixed(0)}</span>
+                <span className="text-[var(--wb-muted)] tabular-nums">{totalCost.toFixed(0)}</span>
             </div>
 
             {/* Breakdown Labels */}
-            <div className="flex items-center gap-4 text-[10px] font-mono text-slate-500">
-                {totals.scan > 0 && <span><span className="text-blue-400 font-bold">{pct(totals.scan)}%</span> scan</span>}
-                {totals.join > 0 && <span><span className="text-yellow-400 font-bold">{pct(totals.join)}%</span> join</span>}
-                {totals.sort > 0 && <span><span className="text-purple-400 font-bold">{pct(totals.sort)}%</span> sort</span>}
-                {totals.aggregate > 0 && <span><span className="text-pink-400 font-bold">{pct(totals.aggregate)}%</span> agg</span>}
+            <div className="flex items-center gap-4 text-[10px] font-mono text-[var(--wb-muted)]">
+                {totals.scan > 0 && <span><span className="text-[var(--wb-accent-text)] font-bold">{pct(totals.scan)}%</span> scan</span>}
+                {totals.join > 0 && <span><span className="text-[var(--wb-heat)] font-bold">{pct(totals.join)}%</span> join</span>}
+                {totals.sort > 0 && <span><span className="text-[var(--wb-text)] font-bold">{pct(totals.sort)}%</span> sort</span>}
+                {totals.aggregate > 0 && <span><span className="text-[var(--wb-text)] font-bold">{pct(totals.aggregate)}%</span> agg</span>}
             </div>
 
             {/* Bottleneck Highlight */}
             {bottleneck.type && (
                 <div className="flex items-center justify-between">
-                    <div className="text-[10px] text-slate-400">
-                        Top bottleneck: <span className="text-red-400 font-bold">{bottleneck.type}</span>
-                        {bottleneck.table && <span className="text-slate-500"> on {bottleneck.table}</span>}
+                    <div className="text-[10px] text-[var(--wb-muted)]">
+                        Top bottleneck: <span className="text-[var(--wb-negative)] font-bold">{bottleneck.type}</span>
+                        {bottleneck.table && <span className="text-[var(--wb-faint)]"> on {bottleneck.table}</span>}
                     </div>
                     {hasSuggestion && (
                         <InspectorCartButton analysisResult={analysisResult} query={null} />
@@ -140,9 +140,7 @@ function InspectorCartButton({ analysisResult, query }: { analysisResult: any; q
                     });
                 }
             }}
-            className={`text-xs flex items-center gap-1 ${
-                inCart ? "text-blue-400 cursor-default" : "text-green-500 hover:text-green-400"
-            }`}
+            className={inCart ? "wb-row-action cursor-default text-[var(--wb-muted)] hover:bg-transparent" : "wb-row-action"}
         >
             {inCart ? <Check className="w-3 h-3" /> : <ShoppingCart className="w-3 h-3" />}
             {inCart ? "In Cart" : "Add to Cart"}
@@ -151,17 +149,17 @@ function InspectorCartButton({ analysisResult, query }: { analysisResult: any; q
 }
 
 /** What the planner check actually established about a suggestion. */
-const VERIFICATION: Record<string, { label: string; tone: string }> = {
-    verified: { label: "Planner uses it", tone: "positive" },
-    failed: { label: "Planner ignores it", tone: "negative" },
-    unverified: { label: "Not tested", tone: "heat" },
-    estimated: { label: "Estimated", tone: "heat" },
-    advisory: { label: "Advice only", tone: "neutral" },
+const VERIFICATION: Record<string, { label: string; tone: string; meaning: string }> = {
+    verified: { label: "Planner uses it", tone: "positive", meaning: "HypoPG created the index virtually and the planner chose it at a lower cost." },
+    failed: { label: "Planner ignores it", tone: "negative", meaning: "HypoPG created the index virtually and the planner did not use it." },
+    unverified: { label: "Not tested", tone: "heat", meaning: "HypoPG is not installed on this server, so the index was not tried." },
+    estimated: { label: "Estimated", tone: "heat", meaning: "Rewrite compared by EXPLAIN cost estimates; nothing was executed." },
+    advisory: { label: "Advice only", tone: "neutral", meaning: "No index or rewrite to test. Review the reasoning yourself." },
 };
 
 export function InspectorSheet({ query, isOpen, onClose, shareUrl, onCloseFocus }: InspectorSheetProps) {
-    const { theme } = useAppStore();
-    const isDark = theme === "dark";
+    // The sheet is portalled outside the app shell, so it carries the theme class itself.
+    const isDark = useAppStore((state) => state.theme) === "dark";
     const [activeTab, setActiveTab] = useState<Tab>("sql");
     const [analyzing, setAnalyzing] = useState(false);
     const [analysisResult, setAnalysisResult] = useState<any>(null);
@@ -310,7 +308,6 @@ export function InspectorSheet({ query, isOpen, onClose, shareUrl, onCloseFocus 
     const tabs = [
         { id: "sql" as Tab, label: "SQL", icon: Code },
         { id: "plan" as Tab, label: "Plan", icon: BarChart3 },
-        { id: "stats" as Tab, label: "Stats", icon: Table2 },
     ];
 
     return (
@@ -319,7 +316,7 @@ export function InspectorSheet({ query, isOpen, onClose, shareUrl, onCloseFocus 
             <Dialog.Overlay className="fixed inset-0 z-40 bg-[rgb(8_10_12/.4)] data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:duration-150" />
             <Dialog.Content aria-describedby={undefined}
                 onCloseAutoFocus={event => { event.preventDefault(); onCloseFocus(); }}
-                className={`workbench fixed right-0 top-0 z-50 flex h-dvh w-full max-w-2xl flex-col border-l wb-rule shadow-2xl data-[state=open]:animate-in data-[state=open]:slide-in-from-right-8 data-[state=open]:fade-in-0 data-[state=open]:duration-200 data-[state=open]:ease-out ${isDark ? "dark" : ""}`}>
+                className={`workbench fixed right-0 top-0 z-50 flex h-dvh w-full max-w-2xl flex-col border-l wb-rule shadow-[var(--wb-shadow-pop)] data-[state=open]:animate-in data-[state=open]:slide-in-from-right-8 data-[state=open]:fade-in-0 data-[state=open]:duration-200 data-[state=open]:ease-out ${isDark ? "dark" : ""}`}>
                 <div className="wb-rule flex shrink-0 items-center justify-between gap-2 border-b bg-[var(--wb-surface)] p-3 sm:px-5 sm:py-4">
                     <div className="min-w-0">
                         <p className="wb-eyebrow">Query inspector</p>
@@ -379,10 +376,10 @@ export function InspectorSheet({ query, isOpen, onClose, shareUrl, onCloseFocus 
 
                             {/* Statement Type Badge (if unsupported) */}
                             {analysisError?.statement_type && (
-                                <div className={`px-3 py-2 rounded-lg border ${isDark ? "bg-yellow-900/20 border-yellow-700/50" : "bg-yellow-50 border-yellow-200"}`}>
+                                <div className="px-3 py-2 rounded-lg bg-[var(--wb-heat-weak)] text-[var(--wb-heat)]">
                                     <div className="flex items-center gap-2">
-                                        <Info className={`w-4 h-4 ${isDark ? "text-yellow-400" : "text-yellow-600"}`} />
-                                        <span className={`text-sm font-medium ${isDark ? "text-yellow-400" : "text-yellow-700"}`}>
+                                        <Info className="w-4 h-4" />
+                                        <span className="text-sm font-medium">
                                             {analysisError.statement_type} Statement
                                         </span>
                                     </div>
@@ -397,7 +394,7 @@ export function InspectorSheet({ query, isOpen, onClose, shareUrl, onCloseFocus 
                             >
                                 {analyzing ? (
                                     <>
-                                        <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                                        <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
                                         Analyzing...
                                     </>
                                 ) : (
@@ -410,19 +407,19 @@ export function InspectorSheet({ query, isOpen, onClose, shareUrl, onCloseFocus 
 
                             {/* Analysis Error Display */}
                             {analysisError && (
-                                <div className={`mt-4 p-4 rounded-lg border ${isDark ? "bg-red-900/20 border-red-700/50" : "bg-red-50 border-red-200"}`}>
+                                <div className="mt-4 p-4 rounded-lg bg-[var(--wb-negative-weak)]">
                                     <div className="flex items-start gap-3">
-                                        <div className={`flex-shrink-0 w-5 h-5 rounded-full flex items-center justify-center ${isDark ? "bg-red-800" : "bg-red-100"}`}>
-                                            <X className={`w-3 h-3 ${isDark ? "text-red-400" : "text-red-600"}`} />
+                                        <div className="flex-shrink-0 w-5 h-5 rounded-full flex items-center justify-center text-[var(--wb-negative)]">
+                                            <X className="w-3 h-3" />
                                         </div>
                                         <div className="flex-1 space-y-2">
-                                            <p className={`text-sm font-medium ${isDark ? "text-red-400" : "text-red-700"}`}>
+                                            <p className="text-sm font-medium text-[var(--wb-negative)]">
                                                 {analysisError.message}
                                             </p>
                                             {analysisError.suggestion && (
-                                                <div className={`flex items-start gap-2 p-2 rounded ${isDark ? "bg-slate-800/50" : "bg-white"}`}>
-                                                    <Info className={`w-3.5 h-3.5 mt-0.5 flex-shrink-0 ${"text-[var(--wb-muted)]"}`} />
-                                                    <p className={`text-xs ${"text-[var(--wb-muted)]"}`}>
+                                                <div className="flex items-start gap-2 p-2 rounded bg-[var(--wb-surface)]">
+                                                    <Info className="w-3.5 h-3.5 mt-0.5 flex-shrink-0 text-[var(--wb-muted)]" />
+                                                    <p className="text-xs text-[var(--wb-muted)]">
                                                         {analysisError.suggestion}
                                                     </p>
                                                 </div>
@@ -434,10 +431,9 @@ export function InspectorSheet({ query, isOpen, onClose, shareUrl, onCloseFocus 
 
                             {/* Analysis Result */}
                             {analysisResult && (
-                                <div className={`mt-6 p-4 rounded-lg border ${"bg-[var(--wb-raised)] border-[var(--wb-border)]"
-                                    }`}>
+                                <div className="mt-6 p-4 rounded-lg border bg-[var(--wb-raised)] border-[var(--wb-border)]">
                                     <div className="flex items-center gap-2 mb-3">
-                                        <span className="wb-pill" data-tone={VERIFICATION[analysisResult.verification_status]?.tone ?? "neutral"}
+                                        <span className="wb-pill shrink-0 whitespace-nowrap" data-tone={VERIFICATION[analysisResult.verification_status]?.tone ?? "neutral"}
 >
                                             {VERIFICATION[analysisResult.verification_status]?.label ?? analysisResult.verification_status}
                                         </span>
@@ -445,9 +441,7 @@ export function InspectorSheet({ query, isOpen, onClose, shareUrl, onCloseFocus 
                                             <span className="wb-muted text-xs">{analysisResult.message}</span>
                                         )}
                                         {analysisResult._cached && (
-                                            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium ${
-                                                "bg-[var(--wb-raised)] text-[var(--wb-muted)]"
-                                            }`}>
+                                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-[var(--wb-raised)] text-[var(--wb-muted)]">
                                                 cached {analysisResult._cache_age_seconds != null
                                                     ? analysisResult._cache_age_seconds < 60
                                                         ? `${analysisResult._cache_age_seconds}s ago`
@@ -459,42 +453,30 @@ export function InspectorSheet({ query, isOpen, onClose, shareUrl, onCloseFocus 
                                             <button
                                                 onClick={() => runAnalysis(true)}
                                                 disabled={analyzing}
-                                                className={`text-[10px] font-medium px-2 py-0.5 rounded-full transition-colors ${
-                                                    isDark
-                                                        ? "text-blue-400 hover:bg-blue-900/30"
-                                                        : "text-blue-600 hover:bg-blue-50"
-                                                }`}
+                                                className="whitespace-nowrap text-[10px] font-medium px-2 py-0.5 rounded-full transition-colors text-[var(--wb-accent-text)] hover:bg-[var(--wb-accent-weak)]"
                                             >
                                                 Re-analyze
                                             </button>
                                         )}
-                                        <div className="relative group">
-                                            <Info className={`w-3.5 h-3.5 cursor-help ${isDark ? "text-slate-500 group-hover:text-blue-400" : "text-slate-400 group-hover:text-blue-500"} transition-colors`} />
-                                            <div className={`absolute left-0 top-6 w-80 p-3 rounded-lg border shadow-lg opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-50 ${"bg-[var(--wb-surface)] border-[var(--wb-border)]"
-                                                }`}>
-                                                <p className={`text-xs font-semibold mb-2 ${isDark ? "text-slate-300" : "text-slate-700"}`}>Evaluation Method</p>
-                                                <div className="space-y-2 text-xs">
-                                                    <div>
-                                                        <span className="font-medium text-green-600">✓ VERIFIED:</span>
-                                                        <span className={"text-[var(--wb-muted)]"}> HypoPG simulation with actual cost comparison. Most accurate.</span>
+                                        <details className="relative">
+                                            <summary className="wb-icon-control size-6 list-none" aria-label="What the status means">
+                                                <Info className="size-3.5" aria-hidden="true" />
+                                            </summary>
+                                            <dl className="absolute left-0 top-7 z-50 w-80 space-y-1.5 rounded-lg border wb-rule bg-[var(--wb-surface)] p-3 text-xs shadow-[var(--wb-shadow-pop)]">
+                                                {Object.entries(VERIFICATION).map(([key, v]) => (
+                                                    <div key={key} className="flex gap-2">
+                                                        <dt className="wb-pill shrink-0" data-tone={v.tone}>{v.label}</dt>
+                                                        <dd className="wb-muted">{v.meaning}</dd>
                                                     </div>
-                                                    <div>
-                                                        <span className="font-medium text-yellow-600">⚠ ESTIMATED:</span>
-                                                        <span className={"text-[var(--wb-muted)]"}> EXPLAIN-based estimation without HypoPG. Reliable but theoretical.</span>
-                                                    </div>
-                                                    <div>
-                                                        <span className="font-medium text-blue-600">◆ ADVISORY:</span>
-                                                        <span className={"text-[var(--wb-muted)]"}> Best-effort suggestions without verification. Review carefully.</span>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <span className={`text-sm ${"text-[var(--wb-muted)]"}`}>
+                                                ))}
+                                            </dl>
+                                        </details>
+                                        <span className="text-sm text-[var(--wb-muted)]">
                                             {analysisResult.analysis_type}
                                         </span>
                                     </div>
 
-                                    <p className={`text-sm ${isDark ? "text-slate-300" : "text-slate-600"}`}>
+                                    <p className="text-sm text-[var(--wb-text)]">
                                         {analysisResult.suggestion?.reasoning}
                                     </p>
 
@@ -502,18 +484,18 @@ export function InspectorSheet({ query, isOpen, onClose, shareUrl, onCloseFocus 
                                     {analysisResult.confidence_score != null && (
                                         <div className="mt-3 space-y-2">
                                             <div className="flex items-center gap-2">
-                                                <div className="flex-1 h-1.5 bg-slate-700 rounded-full overflow-hidden">
+                                                <div className="flex-1 h-1.5 bg-[var(--wb-sunken)] rounded-full overflow-hidden">
                                                     <div
                                                         className={`h-full rounded-full ${
-                                                            analysisResult.confidence_score >= 80 ? 'bg-green-500' :
-                                                            analysisResult.confidence_score >= 50 ? 'bg-yellow-500' : 'bg-red-500'
+                                                            analysisResult.confidence_score >= 80 ? 'bg-[var(--wb-accent)]' :
+                                                            analysisResult.confidence_score >= 50 ? 'bg-[var(--wb-heat-bar)]' : 'bg-[var(--wb-negative)]'
                                                         }`}
                                                         style={{ width: `${analysisResult.confidence_score}%` }}
                                                     />
                                                 </div>
                                                 <span className={`text-[10px] font-bold ${
-                                                    analysisResult.confidence_score >= 80 ? 'text-green-400' :
-                                                    analysisResult.confidence_score >= 50 ? 'text-yellow-400' : 'text-red-400'
+                                                    analysisResult.confidence_score >= 80 ? 'text-[var(--wb-accent-text)]' :
+                                                    analysisResult.confidence_score >= 50 ? 'text-[var(--wb-heat)]' : 'text-[var(--wb-negative)]'
                                                 }`}>
                                                     {analysisResult.confidence_score >= 80 ? 'High' :
                                                      analysisResult.confidence_score >= 50 ? 'Medium' : 'Low'} Confidence ({analysisResult.confidence_score}%)
@@ -522,13 +504,13 @@ export function InspectorSheet({ query, isOpen, onClose, shareUrl, onCloseFocus 
 
                                             {analysisResult.confidence_factors && analysisResult.confidence_factors.length > 0 && (
                                                 <details className="group">
-                                                    <summary className={`text-xs cursor-pointer font-medium ${isDark ? "text-blue-400 hover:text-blue-300" : "text-blue-600 hover:text-blue-500"}`}>
+                                                    <summary className="wb-link text-xs cursor-pointer font-medium">
                                                         Why this recommendation?
                                                     </summary>
-                                                    <ul className={`mt-1.5 space-y-1 text-xs ${"text-[var(--wb-muted)]"}`}>
+                                                    <ul className="mt-1.5 space-y-1 text-xs text-[var(--wb-muted)]">
                                                         {analysisResult.confidence_factors.map((factor: string, i: number) => (
                                                             <li key={i} className="flex items-start gap-1.5">
-                                                                <span className="text-green-500 mt-0.5 flex-shrink-0">&#x2713;</span>
+                                                                <span className="text-[var(--wb-faint)] mt-0.5 flex-shrink-0">&#x2713;</span>
                                                                 {factor}
                                                             </li>
                                                         ))}
@@ -538,23 +520,23 @@ export function InspectorSheet({ query, isOpen, onClose, shareUrl, onCloseFocus 
                                         </div>
                                     )}
 
-                                    {analysisResult.simulation && (
+                                    {analysisResult.simulation?.improvement_percent != null && (
                                         <div className="mt-4 grid grid-cols-3 gap-4">
                                             <div className="text-center">
-                                                <div className={`text-xs ${"text-[var(--wb-muted)]"}`}>Original</div>
-                                                <div className={`font-mono ${isDark ? "text-slate-300" : "text-slate-700"}`}>
+                                                <div className="text-xs text-[var(--wb-muted)]">Original</div>
+                                                <div className="font-mono text-[var(--wb-text)]">
                                                     {analysisResult.simulation.original_cost?.toFixed(0)}
                                                 </div>
                                             </div>
                                             <div className="text-center">
-                                                <div className={`text-xs ${"text-[var(--wb-muted)]"}`}>New</div>
-                                                <div className="font-mono text-green-500">
+                                                <div className="text-xs text-[var(--wb-muted)]">New</div>
+                                                <div className="font-mono text-[var(--wb-positive)]">
                                                     {analysisResult.simulation.new_cost?.toFixed(0)}
                                                 </div>
                                             </div>
                                             <div className="text-center">
-                                                <div className={`text-xs ${"text-[var(--wb-muted)]"}`}>Improvement</div>
-                                                <div className="font-bold text-green-500">
+                                                <div className="text-xs text-[var(--wb-muted)]">Improvement</div>
+                                                <div className="font-bold text-[var(--wb-positive)]">
                                                     {analysisResult.simulation.improvement_percent}%
                                                 </div>
                                             </div>
@@ -563,22 +545,17 @@ export function InspectorSheet({ query, isOpen, onClose, shareUrl, onCloseFocus 
 
                                     {analysisResult.suggestion?.sql && (
                                         <div className="mt-4">
-                                            <div className={`rounded-lg overflow-hidden ${isDark ? "bg-slate-900" : "bg-slate-800"}`}>
-                                                <div className="flex items-center justify-between px-3 py-2">
-                                                    <span className="text-xs text-slate-500">Suggested SQL</span>
+                                            <div className="sql-block overflow-hidden">
+                                                <div className="flex items-center justify-between border-b wb-rule px-3 py-1.5">
+                                                    <span className="wb-eyebrow">Suggested SQL</span>
                                                     <div className="flex items-center gap-2">
                                                         <InspectorCartButton analysisResult={analysisResult} query={query} />
-                                                        <button
-                                                            onClick={() => copyToClipboard(analysisResult.suggestion.sql, "SQL")}
-                                                            className="text-xs text-blue-500 hover:text-blue-400"
-                                                        >
-                                                            Copy
+                                                        <button type="button" onClick={() => copyToClipboard(analysisResult.suggestion.sql, "SQL")} className="wb-row-action">
+                                                            <Copy className="size-3" aria-hidden="true" /> Copy
                                                         </button>
                                                     </div>
                                                 </div>
-                                                <div className="text-xs">
-                                                    <SqlCode sql={analysisResult.suggestion.sql} className="p-3" />
-                                                </div>
+                                                <SqlCode sql={analysisResult.suggestion.sql} className="p-3" />
                                             </div>
                                         </div>
                                     )}
@@ -589,21 +566,20 @@ export function InspectorSheet({ query, isOpen, onClose, shareUrl, onCloseFocus 
                                     )}
 
                                     {/* Evaluation Action Bar */}
-                                    <div className={`flex items-center justify-between mt-4 pt-4 border-t ${"border-[var(--wb-border)]"}`}>
-                                        <div className={`text-[10px] uppercase font-bold tracking-widest ${isDark ? 'text-slate-600' : 'text-slate-400'}`}>
-                                            Sandbox Engine: <span className="text-blue-500">HypoPG</span>
-                                        </div>
+                                    <div className="flex items-center justify-between mt-4 pt-4 border-t border-[var(--wb-border)]">
+                                        <span className="wb-faint text-xs">
+                                            {["verified", "failed"].includes(analysisResult.verification_status) ? "Tested with HypoPG virtual indexes" : ""}
+                                        </span>
                                         {/* Hide if already verified automatically */}
-                                        {!(analysisResult.verification_status === "verified" && !verificationResult) && (
+                                        {analysisResult.verification_status !== "unverified" && !(analysisResult.verification_status === "verified" && !verificationResult) && (
                                             <button
                                                 onClick={verifyImpact}
                                                 disabled={verifying}
-                                                className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-bold uppercase tracking-wider text-white transition-all transform active:scale-95 disabled:opacity-50 ${verifying ? "bg-slate-600" : "bg-blue-600 hover:bg-blue-500 shadow-lg shadow-blue-500/20"
-                                                    }`}
+                                                className="wb-primary text-xs"
                                             >
                                                 {verifying ? (
                                                     <>
-                                                        <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                                                        <div className="w-3 h-3 border-2 border-current border-t-transparent rounded-full animate-spin" />
                                                         Verifying...
                                                     </>
                                                 ) : (
@@ -623,25 +599,25 @@ export function InspectorSheet({ query, isOpen, onClose, shareUrl, onCloseFocus 
                     {activeTab === "plan" && (
                         <div className="p-0 h-full">
                             {analysisResult?.original_plan ? (
-                                <div className={`h-full overflow-auto bg-black border-t ${"border-[var(--wb-border)]"}`}>
+                                <div className="h-full overflow-auto border-t border-[var(--wb-border)] bg-[var(--wb-sunken)]">
                                     {/* Plan Summary Bar */}
                                     <PlanSummaryBar plan={analysisResult.original_plan} analysisResult={analysisResult} />
 
                                     <div className="p-4">
                                         <div className="flex items-center justify-between mb-4">
-                                            <h3 className="text-[10px] uppercase font-bold tracking-widest text-slate-500">Execution Plan</h3>
-                                            <div className="flex items-center gap-4 text-[10px] font-mono text-slate-500">
-                                                <div className="flex items-center gap-1.5"><div className="w-1.5 h-1.5 rounded-full bg-green-500" /> 0-10%</div>
-                                                <div className="flex items-center gap-1.5"><div className="w-1.5 h-1.5 rounded-full bg-yellow-500" /> 10-30%</div>
-                                                <div className="flex items-center gap-1.5"><div className="w-1.5 h-1.5 rounded-full bg-orange-500" /> 30-60%</div>
-                                                <div className="flex items-center gap-1.5"><div className="w-1.5 h-1.5 rounded-full bg-red-500" /> 60%+</div>
+                                            <h3 className="wb-eyebrow">Execution Plan</h3>
+                                            <div className="flex items-center gap-4 text-[10px] font-mono text-[var(--wb-muted)]">
+                                                <div className="flex items-center gap-1.5"><div className="w-1.5 h-1.5 rounded-full bg-[var(--wb-faint)]" /> 0-10%</div>
+                                                <div className="flex items-center gap-1.5"><div className="w-1.5 h-1.5 rounded-full bg-[var(--wb-heat-bar)] opacity-50" /> 10-30%</div>
+                                                <div className="flex items-center gap-1.5"><div className="w-1.5 h-1.5 rounded-full bg-[var(--wb-heat-bar)]" /> 30-60%</div>
+                                                <div className="flex items-center gap-1.5"><div className="w-1.5 h-1.5 rounded-full bg-[var(--wb-negative)]" /> 60%+</div>
                                             </div>
                                         </div>
                                         <PlanNode node={analysisResult.original_plan} />
                                     </div>
                                 </div>
                             ) : (
-                                <div className={`text-center py-12 ${"text-[var(--wb-muted)]"}`}>
+                                <div className="text-center py-12 text-[var(--wb-muted)]">
                                     <BarChart3 className="w-12 h-12 mx-auto mb-4 opacity-30" />
                                     {analyzing ? (
                                         <p>Analyzing query plan...</p>
@@ -656,13 +632,6 @@ export function InspectorSheet({ query, isOpen, onClose, shareUrl, onCloseFocus 
                         </div>
                     )}
 
-                    {activeTab === "stats" && (
-                        <div className={`text-center py-12 ${"text-[var(--wb-muted)]"}`}>
-                            <Table2 className="w-12 h-12 mx-auto mb-4 opacity-30" />
-                            <p>Table statistics coming soon</p>
-                            <p className="text-sm mt-1">Will show row counts, vacuum times, and index usage</p>
-                        </div>
-                    )}
                 </div>
             </Dialog.Content>
           </Dialog.Portal>

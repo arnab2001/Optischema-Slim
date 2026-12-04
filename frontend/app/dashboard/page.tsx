@@ -1,5 +1,6 @@
 "use client";
-import { DataCoverage, coverageGap } from "@/components/data-coverage";
+import { DataCoverage } from "@/components/data-coverage";
+import { coverageGap } from "@/lib/visibility";
 
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useConnectionStore } from "@/store/connectionStore";

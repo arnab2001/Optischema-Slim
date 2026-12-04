@@ -16,3 +16,6 @@ export function formatCount(n: number): string {
 }
 
 export const exactMs = (ms: number) => `${ms.toLocaleString(undefined, {maximumFractionDigits: 2})} ms`;
+
+/** Share of a whole: 0.876 reads as "88%"; anything above zero but below 1% as "under 1%". */
+export const formatShare = (share: number) => share > 0 && share < 0.01 ? "under 1%" : `${Math.round(share * 100)}%`;

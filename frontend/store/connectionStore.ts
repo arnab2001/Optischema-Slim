@@ -12,6 +12,8 @@ interface ConnectionState {
     inContainer: boolean;
     /** Database the live connection uses; the sidebar re-reads its label when this changes. */
     database: string | null;
+    host: string | null;
+    savedConnectionId: number | null;
     /** Set when OptiSchema moved a "postgres" connection to the database where the workload runs. */
     redirectedFrom: { from: string; share: number } | null;
     connectionString: string | null;
@@ -32,6 +34,8 @@ export const useConnectionStore = create<ConnectionState>((set) => ({
     outcomeDemo: false,
     inContainer: false,
     database: null,
+    host: null,
+    savedConnectionId: null,
     redirectedFrom: null,
     connectionString: null,
     connectionStatus: 'idle',
@@ -55,6 +59,8 @@ export const useConnectionStore = create<ConnectionState>((set) => ({
                     outcomeDemo: Boolean(data.outcome_demo),
                     inContainer: Boolean(data.in_container),
                     database: data.current_config?.database ?? null,
+                    host: data.current_config?.host ?? null,
+                    savedConnectionId: data.saved_connection_id ?? null,
                     redirectedFrom: data.redirected_from ?? null,
                 });
             }

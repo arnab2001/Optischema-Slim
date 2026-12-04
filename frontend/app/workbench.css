@@ -95,12 +95,11 @@
 }
 
 /* ---------- Surfaces ---------- */
-.wb-surface, .wb-toolbar, .wb-disclosure {
+.wb-surface, .wb-disclosure {
   background: var(--wb-surface);
   border: 1px solid var(--wb-border);
   border-radius: .625rem;
 }
-.wb-toolbar { padding: .875rem 1rem; }
 .wb-disclosure { padding: .75rem 1rem; }
 .wb-raised { background: var(--wb-raised); }
 .wb-rule { border-color: var(--wb-border); }

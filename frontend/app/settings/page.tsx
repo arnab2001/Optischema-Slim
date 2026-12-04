@@ -59,8 +59,6 @@ interface OllamaModelSelectProps {
 }
 
 function OllamaModelSelect({ baseUrl, value, onChange }: OllamaModelSelectProps) {
-    const { theme } = useAppStore();
-    const isDark = theme === "dark";
     const [models, setModels] = useState<string[]>([]);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -99,8 +97,7 @@ function OllamaModelSelect({ baseUrl, value, onChange }: OllamaModelSelectProps)
                 value={value}
                 onChange={(e) => onChange(e.target.value)}
                 placeholder="Select or type model name (e.g., deepseek-r1:14b)"
-                className={`w-full px-3 py-2 rounded-lg border text-sm ${"bg-[var(--wb-surface)] border-[var(--wb-border)] text-[var(--wb-text)] placeholder:text-[var(--wb-faint)] focus:border-[var(--wb-accent)]"
-                    } focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none`}
+                className="w-full px-3 py-2 rounded-lg border text-sm bg-[var(--wb-surface)] border-[var(--wb-border)] text-[var(--wb-text)] placeholder:text-[var(--wb-faint)] focus:border-[var(--wb-accent)] focus:ring-2 focus:ring-[var(--wb-accent-weak)] outline-none"
             />
             <datalist id="ollama-models">
                 {models.map((model) => (
@@ -109,7 +106,7 @@ function OllamaModelSelect({ baseUrl, value, onChange }: OllamaModelSelectProps)
             </datalist>
             {loading && (
                 <div className="absolute right-3 top-2.5">
-                    <Loader2 className="w-4 h-4 animate-spin text-slate-400" />
+                    <Loader2 className="w-4 h-4 animate-spin text-[var(--wb-faint)]" />
                 </div>
             )}
         </div>
@@ -240,12 +237,8 @@ export default function SettingsPage() {
                                             <button
                                                 key={p}
                                                 onClick={() => setSettings({ ...settings, llm_provider: p })}
-                                                className={`px-4 py-2 rounded-lg text-sm font-medium capitalize ${settings.llm_provider === p
-                                                    ? "bg-blue-600 text-white"
-                                                    : isDark
-                                                        ? "bg-slate-700 text-slate-300 hover:bg-slate-600"
-                                                        : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                                                    }`}
+                                                aria-pressed={settings.llm_provider === p}
+                                                className="wb-control capitalize"
                                             >
                                                 {p}
                                             </button>
@@ -324,10 +317,7 @@ export default function SettingsPage() {
                                     <button
                                         onClick={testConnection}
                                         disabled={testing}
-                                        className={`w-full py-2 rounded-lg text-sm font-medium border flex items-center justify-center gap-2 transition-colors ${isDark
-                                            ? "border-slate-600 text-slate-300 hover:bg-slate-700 hover:border-slate-500"
-                                            : "border-slate-200 text-slate-600 hover:bg-slate-50 hover:border-slate-300"
-                                            } disabled:opacity-50`}
+                                        className="wb-control w-full justify-center"
                                     >
                                         {testing ? (
                                             <>
@@ -349,14 +339,14 @@ export default function SettingsPage() {
                         <Section title="Appearance" icon={Palette}>
                             <div className="flex items-center justify-between">
                                 <div>
-                                    <p className={"text-[var(--wb-text)]"}>Dark Mode</p>
-                                    <p className={`text-sm ${"text-[var(--wb-muted)]"}`}>
+                                    <p className="text-[var(--wb-text)]">Dark Mode</p>
+                                    <p className="text-sm text-[var(--wb-muted)]">
                                         Toggle between light and dark theme
                                     </p>
                                 </div>
                                 <button
                                     onClick={toggleTheme}
-                                    className={`w-12 h-6 rounded-full p-1 transition-colors ${isDark ? "bg-blue-600" : "bg-slate-300"
+                                    className={`w-12 h-6 rounded-full p-1 transition-colors ${isDark ? "bg-[var(--wb-accent)]" : "bg-[var(--wb-border-strong)]"
                                         }`}
                                 >
                                     <div className={`w-4 h-4 rounded-full bg-white transition-transform ${isDark ? "translate-x-6" : "translate-x-0"
@@ -369,14 +359,14 @@ export default function SettingsPage() {
                         <Section title="Privacy" icon={Shield}>
                             <div className="flex items-center justify-between">
                                 <div>
-                                    <p className={"text-[var(--wb-text)]"}>Privacy Mode</p>
-                                    <p className={`text-sm ${"text-[var(--wb-muted)]"}`}>
+                                    <p className="text-[var(--wb-text)]">Privacy Mode</p>
+                                    <p className="text-sm text-[var(--wb-muted)]">
                                         Mask PII (emails, names) before sending to AI
                                     </p>
                                 </div>
                                 <button
                                     onClick={() => setSettings({ ...settings, privacy_mode: !settings.privacy_mode })}
-                                    className={`w-12 h-6 rounded-full p-1 transition-colors ${settings.privacy_mode ? "bg-blue-600" : "bg-slate-300"
+                                    className={`w-12 h-6 rounded-full p-1 transition-colors ${settings.privacy_mode ? "bg-[var(--wb-accent)]" : "bg-[var(--wb-border-strong)]"
                                         }`}
                                 >
                                     <div className={`w-4 h-4 rounded-full bg-white transition-transform ${settings.privacy_mode ? "translate-x-6" : "translate-x-0"
@@ -389,7 +379,7 @@ export default function SettingsPage() {
                         <button
                             onClick={saveSettings}
                             disabled={saving}
-                            className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium flex items-center justify-center gap-2 disabled:opacity-50"
+                            className="wb-primary h-10 w-full justify-center"
                         >
                             {saving ? (
                                 <>

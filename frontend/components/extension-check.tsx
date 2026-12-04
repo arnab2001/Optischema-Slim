@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { ArrowRight, Check, Circle, Copy, Loader2, Minus, X } from "lucide-react";
+import { ArrowRight, Check, Circle, Loader2, Minus, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useConnectionStore } from "@/store/connectionStore";
-import { useSwitchDatabase, type Visibility } from "@/components/data-coverage";
+import { RoleList, useSwitchDatabase } from "@/components/data-coverage";
+import { CopySql } from "@/components/ui/copy-sql";
+import { formatShare } from "@/lib/format";
+import type { Visibility } from "@/lib/visibility";
 
 interface ExtensionDetail {
   name: string;
@@ -18,7 +21,6 @@ interface Access {
   database: string;
   role: string;
   reads_all_stats: boolean;
-  grant_sql: string | null;
   /** Measured, not assumed: where this server's statement time goes and what this role can read. */
   hidden?: Visibility | null;
 }
@@ -45,20 +47,6 @@ const STATE_TONE: Record<State, string> = {
   off: "bg-[var(--wb-raised)] text-[var(--wb-faint)]",
 };
 
-function CopySql({ sql }: { sql: string }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <div className="mt-2 flex items-center gap-2 rounded-md border wb-rule bg-[var(--wb-sunken)] py-1 pl-2.5 pr-1">
-      <code className="wb-mono min-w-0 flex-1 truncate text-xs" title={sql}>{sql}</code>
-      <button type="button" aria-label={`Copy: ${sql}`}
-        onClick={() => void navigator.clipboard?.writeText(sql).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); })}
-        className="wb-icon-control size-7 shrink-0">
-        {copied ? <Check className="size-3.5 text-[var(--wb-positive)]" aria-hidden="true" /> : <Copy className="size-3.5" aria-hidden="true" />}
-      </button>
-    </div>
-  );
-}
-
 function Row({ state, title, tag, children }: { state: State; title: string; tag?: string; children?: ReactNode }) {
   return (
     <li className="flex gap-3 py-3">
@@ -75,7 +63,6 @@ function Row({ state, title, tag, children }: { state: State; title: string; tag
   );
 }
 
-const pct = (share: number) => share < 0.01 ? "under 1%" : `${Math.round(share * 100)}%`;
 
 /**
  * Connecting as the app's own role is the normal case: every query that app runs is visible.
@@ -88,7 +75,7 @@ function WorkloadRow({ access, onSwitched }: { access: Access; onSwitched: () =>
   if (!away) return null;
   return (
     <Row state="fail" title="Database with the workload" tag="wrong database">
-      {pct(away.share)} of this server's statement time runs in <code className="wb-mono">{away.database}</code>, not{" "}
+      {formatShare(away.share)} of this server's statement time runs in <code className="wb-mono">{away.database}</code>, not{" "}
       <code className="wb-mono">{access.database}</code>. The Monitor only lists the connected database.
       {!observationOnly && (
         <button type="button" disabled={switching} onClick={() => switchTo(away.database)} className="wb-link mt-1 block font-medium disabled:opacity-60">
@@ -105,18 +92,17 @@ function VisibilityRows({ access }: { access: Access }) {
     return <Row state="pass" title="Queries from every role">This role can see statements run by all users.</Row>;
   }
   const gap = access.hidden;
-  const roles = gap?.hidden_roles.slice(0, 3).map((role, i) => <span key={role}>{i > 0 && ", "}<code className="wb-mono">{role}</code></span>);
   return <>
     <Row state="pass" title={`Queries run by ${access.role}`}>
       Every statement this role runs is listed and can be tracked.
     </Row>
     {gap && gap.hidden_share > 0 ? (
       <Row state={gap.significant ? "warn" : "off"} title="Queries from other roles" tag={gap.significant ? "not visible" : "not needed"}>
-        {pct(gap.hidden_share)} of database time comes from {roles}{gap.hidden_roles.length > 3 && " and others"}.
+        {formatShare(gap.hidden_share)} of database time comes from <RoleList roles={gap.hidden_roles} />.
         {gap.significant
           ? <> That is enough to hide a costly query. To include it, an administrator can run:</>
           : <> That is usually maintenance or monitoring traffic. You can skip this.</>}
-        {gap.significant && access.grant_sql && <CopySql sql={access.grant_sql} />}
+        {gap.grant_sql && <CopySql sql={gap.grant_sql} />}
       </Row>
     ) : null}
   </>;
@@ -203,7 +189,7 @@ export function ExtensionCheck({ onBack }: { onBack?: () => void }) {
           {redirectedFrom && access && (
             <p className="wb-muted mt-2 text-[13px]">
               Connected to <code className="wb-mono">{access.database}</code> instead of{" "}
-              <code className="wb-mono">{redirectedFrom.from}</code>: {pct(redirectedFrom.share)} of this server's statement time runs there.{" "}
+              <code className="wb-mono">{redirectedFrom.from}</code>: {formatShare(redirectedFrom.share)} of this server's statement time runs there.{" "}
               {!observationOnly && (
                 <button type="button" disabled={switchingBack} onClick={() => switchBack(redirectedFrom.from)} className="wb-link font-medium disabled:opacity-60">
                   Use {redirectedFrom.from}
@@ -241,7 +227,7 @@ export function ExtensionCheck({ onBack }: { onBack?: () => void }) {
             {!readiness.target_verified && (
               <Row state="warn" title="Database identity" tag="for tracking">
                 Tracking cannot tell if this database is later replaced or restored. Run as an administrator:
-                <CopySql sql={`GRANT EXECUTE ON FUNCTION pg_catalog.pg_control_system() TO "${access?.role ?? "monitor_role"}";`} />
+                <CopySql sql={`GRANT EXECUTE ON FUNCTION pg_catalog.pg_control_system() TO "${(access?.role ?? "monitor_role").replace(/"/g, `""`)}";`} />
               </Row>
             )}
 
@@ -261,7 +247,7 @@ export function ExtensionCheck({ onBack }: { onBack?: () => void }) {
       </div>
 
       <div className="wb-rule flex flex-wrap items-center gap-x-4 gap-y-2 border-t px-4 py-3 sm:px-5">
-        <Link to="/dashboard" autoFocus={statsReady} className={statsReady ? "wb-primary h-9" : "wb-control h-9"}>
+        <Link to="/dashboard" className={statsReady ? "wb-primary h-9" : "wb-control h-9"}>
           {statsReady || !readiness ? "Open Monitor" : "Open Monitor anyway"} <ArrowRight className="size-4" aria-hidden="true" />
         </Link>
         {onBack && <button type="button" className="wb-link text-[13px]" onClick={onBack}>Use a different database</button>}

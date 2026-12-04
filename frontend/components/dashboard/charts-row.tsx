@@ -24,15 +24,15 @@ interface ChartsRowProps {
 }
 
 export function ChartsRow({ metrics }: ChartsRowProps) {
-    const { theme } = useAppStore();
-    const isDark = theme === "dark";
+    // Recharts paints SVG attributes, so the chart palette still needs the resolved theme.
+    const isDark = useAppStore((state) => state.theme) === "dark";
 
     const stats = useMemo(() => calculateDashboardStats(metrics), [metrics]);
     const t = chartTheme(isDark);
 
     const cardClass = "wb-rule min-w-0 rounded-lg border bg-[var(--wb-surface)] p-3";
 
-    const textClass = isDark ? "text-slate-400" : "text-slate-500";
+    const textClass = "text-[var(--wb-muted)]";
     const titleClass = "wb-eyebrow mb-3";
 
     return (
@@ -117,14 +117,14 @@ export function ChartsRow({ metrics }: ChartsRowProps) {
                                 return stats.timeConsumed.map((item, i) => (
                                     <div key={i} className="w-full">
                                         <div className="flex justify-between text-xs mb-1">
-                                            <span className={`font-medium ${isDark ? "text-slate-300" : "text-slate-700"}`}>
+                                            <span className="font-medium text-[var(--wb-text)]">
                                                 {item.name}
                                             </span>
-                                            <span className={`font-mono ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                                            <span className="font-mono text-[var(--wb-muted)]">
                                                 {formatDuration(item.value)}
                                             </span>
                                         </div>
-                                        <div className={`w-full h-2 rounded-full ${isDark ? "bg-slate-700" : "bg-slate-100"}`}>
+                                        <div className="w-full h-2 rounded-full bg-[var(--wb-sunken)]">
                                             <div
                                                 className="h-full rounded-full bg-[var(--wb-heat-bar)] transition-[width] duration-300"
                                                 style={{ width: `${(item.value / maxVal) * 100}%` }}
@@ -135,7 +135,7 @@ export function ChartsRow({ metrics }: ChartsRowProps) {
                             })()}
                         </div>
                     ) : (
-                        <div className="h-full flex items-center justify-center text-xs text-slate-500">
+                        <div className="h-full flex items-center justify-center text-xs text-[var(--wb-faint)]">
                             No table data available
                         </div>
                     )}

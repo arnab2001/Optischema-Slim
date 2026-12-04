@@ -59,45 +59,34 @@ const settingsItem: NavItem = { href: "/settings", label: "Settings", icon: Sett
 export function Sidebar({compact = false}: {compact?: boolean}) {
     const { isSidebarCollapsed: collapsed, toggleSidebar } = useAppStore();
     const isSidebarCollapsed = compact || collapsed;
-    const { isConnected, syncStatus, database: liveDatabase } = useConnectionStore();
+    const { isConnected, syncStatus, database: liveDatabase, host: liveHost, savedConnectionId: activeConnectionId } = useConnectionStore();
     const { pathname } = useLocation();
     const [connectionDropdownOpen, setConnectionDropdownOpen] = useState(false);
     const [savedConnections, setSavedConnections] = useState<SavedConnection[]>([]);
-    const [activeConnectionId, setActiveConnectionId] = useState<number | null>(null);
-    const [activeConnection, setActiveConnection] = useState<{name: string; detail: string} | null>(null);
     const [switching, setSwitching] = useState(false);
     const menuRef = useRef<HTMLDivElement>(null);
 
-    const fetchConnections = async () => {
+    // Live connection details come from the store (one /status poll); only the saved list is fetched here.
+    const fetchSaved = async () => {
         const apiUrl = import.meta.env.VITE_API_URL || "";
         try {
-            await syncStatus();
-            const [savedRes, statusRes] = await Promise.all([
-                fetch(`${apiUrl}/api/connection/saved`),
-                fetch(`${apiUrl}/api/connection/status`),
-            ]);
-            const connections: SavedConnection[] = savedRes.ok ? (await savedRes.json()).connections || [] : [];
-            if (savedRes.ok) setSavedConnections(connections);
-            if (statusRes.ok) {
-                const status = await statusRes.json();
-                setActiveConnectionId(status.saved_connection_id);
-                const saved = connections.find(connection => connection.id === status.saved_connection_id);
-                const current = status.current_config;
-                setActiveConnection(current ? {name: saved?.name || current.database, detail: `${current.database} · ${current.host}`} : null);
-            }
+            const res = await fetch(`${apiUrl}/api/connection/saved`);
+            if (res.ok) setSavedConnections((await res.json()).connections || []);
         } catch (error) {
             console.error("Failed to fetch connections:", error);
         }
     };
+    const savedName = savedConnections.find(connection => connection.id === activeConnectionId)?.name;
+    const activeConnection = isConnected && liveDatabase
+        ? {name: savedName || liveDatabase, detail: `${liveDatabase} · ${liveHost ?? ""}`}
+        : null;
 
-    useEffect(() => {
-        void fetchConnections();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isConnected, liveDatabase]);
+    useEffect(() => { void syncStatus(); }, [syncStatus]);
+    useEffect(() => { void fetchSaved(); }, [isConnected, liveDatabase]);
 
     useEffect(() => {
         if (!connectionDropdownOpen) return;
-        void fetchConnections();
+        void fetchSaved();
         const close = (event: MouseEvent | KeyboardEvent) => {
             if (event instanceof KeyboardEvent ? event.key === "Escape" : !menuRef.current?.contains(event.target as Node)) {
                 setConnectionDropdownOpen(false);

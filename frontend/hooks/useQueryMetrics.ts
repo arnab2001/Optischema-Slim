@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useConnectionStore } from "@/store/connectionStore";
 import { useAppStore } from "@/store/appStore";
 import type { QueryMetric } from "@/lib/dashboard-math";
-import type { Visibility } from "@/components/data-coverage";
+import type { Visibility } from "@/lib/visibility";
 
 export const queryMetricsApi = import.meta.env.VITE_API_URL || "";
 
