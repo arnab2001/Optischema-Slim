@@ -158,6 +158,8 @@ async def init_db():
                 FOREIGN KEY (decommission_id) REFERENCES index_decommission(id) ON DELETE CASCADE
             )
         """)
+        # Versions before v0.2.0 kept the active connection string here in plaintext.
+        await db.execute("DELETE FROM settings WHERE key = 'active_connection'")
         await db.commit()
     logger.info(f"Initialized SQLite database at {DB_PATH} with WAL mode enabled")
 

@@ -95,6 +95,19 @@ async def recent_samples(track_id, start=None, end=None, earliest=False):
         return rows if earliest else rows[::-1]
 
 
+async def database_now():
+    """Seconds since the epoch on the database clock. Samples are stamped with that clock,
+    so their age must be measured with it too; falls back to this machine's clock."""
+    pool = await connection_manager.get_pool()
+    if pool:
+        try:
+            async with pool.acquire(timeout=3) as conn:
+                return await conn.fetchval("SELECT extract(epoch FROM clock_timestamp())::float8", timeout=3)
+        except (asyncpg.PostgresError, OSError, TimeoutError):
+            pass
+    return time.time()
+
+
 class TrackingState(BaseModel):
     enabled: bool
 
@@ -126,7 +139,7 @@ async def tracking_status(track_id: int):
         state, detail = "Unavailable", latest["reason"]
     elif track["generation"] and not sample_matches_generation(latest, track["generation"]):
         state, detail = "Collecting", "Waiting for samples after collection resumed."
-    elif latest["cadence_seconds"] and time.time() - at > 2 * latest["cadence_seconds"]:
+    elif latest["cadence_seconds"] and await database_now() - at > 2 * latest["cadence_seconds"]:
         state, detail = "Stale", "No recent samples. Check the database connection and collector."
     else:
         evidence = summarize(rows, (rows[0]["at"], at))
