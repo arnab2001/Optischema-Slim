@@ -22,7 +22,7 @@
     "@fontsource-variable/jetbrains-mono": "^5.3.0",
     "@radix-ui/react-dialog": "^1.0.5",
     "autoprefixer": "^10.4.14",
-    "lucide-react": "^0.525.0",
+    "lucide-react": "^1.86.0",
     "postcss": "^8.4.27",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
