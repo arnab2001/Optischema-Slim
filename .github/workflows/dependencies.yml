@@ -1,0 +1,49 @@
+name: Dependency locks
+
+# Fails when a lock file no longer matches the requirements it is compiled from,
+# or when package-lock.json no longer matches package.json.
+on:
+  pull_request:
+    paths:
+      - backend/requirements*.txt
+      - backend/requirements*.lock
+      - frontend/package.json
+      - frontend/package-lock.json
+      - .github/workflows/dependencies.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python-lock:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Recompile the locks and compare
+        run: |
+          make lock
+          if ! git diff --exit-code -- backend/requirements.lock backend/requirements-dev.lock; then
+            echo "::error::backend/requirements*.lock is out of date with requirements*.txt. Run 'make lock' and commit the result."
+            exit 1
+          fi
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install from the lock with hashes
+        run: |
+          pip install --require-hashes --no-deps -r backend/requirements-dev.lock
+          pip check
+
+  npm-lock:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: package-lock.json matches package.json
+        working-directory: frontend
+        # npm ci fails when package.json and package-lock.json disagree.
+        run: npm ci --legacy-peer-deps --ignore-scripts

@@ -23,4 +23,5 @@ Follow [Local development](docs/setup.md#local-development). It covers installin
   cd frontend && npx tsc --noEmit -p . && npm run build
   ```
 
+- If you add or update a dependency, follow [Dependencies](docs/setup.md#dependencies): edit the requirements or `package.json`, then commit the regenerated lock file.
 - If the change affects reports or tracking, also run `./demo/query-outcome.sh --check` and include its output.
