@@ -213,3 +213,41 @@ async def test_null_query_id_reuses_known_id_for_same_text(tmp_path, monkeypatch
     with sqlite3.connect(storage.DB_PATH) as db:
         keys = [k for (k,) in db.execute("SELECT query_key FROM load_activity ORDER BY query_key")]
     assert keys[:2] == ["q:77", "q:77"] and keys[2].startswith("t:")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("slice,filter_dimension,filter_value", [
+    ("sql", None, None), ("waits", None, None), ("users", "applications", "app2"), ("waits", "sql", "q:3"),
+])
+async def test_sql_aggregation_matches_python_bucketing(tmp_path, monkeypatch, slice, filter_dimension, filter_value):
+    import random
+    import sqlite3
+    import storage
+    from services.load_queries import bucket_samples, read_load, read_top
+    monkeypatch.setattr(storage, "DB_PATH", str(tmp_path / "load.sqlite"))
+    await storage.init_db()
+    rng = random.Random(7)
+    ticks = [dict(at=float(at)) for at in range(10, 900, 10)]
+    rows = []
+    for tick in ticks:
+        for _ in range(rng.randint(0, 12)):
+            k = rng.randint(0, 14)
+            rows.append(dict(at=tick["at"], wait_event=rng.choice(["CPU", "Lock:relation", "IO:DataFileRead"]),
+                             query_key=f"q:{k}", usename=f"user{k % 11}", client="local",
+                             application=f"app{k % 4}", datname="db", backend_type="client backend",
+                             sessions=rng.randint(1, 3)))
+    with sqlite3.connect(storage.DB_PATH) as db:
+        db.executemany("INSERT INTO load_ticks VALUES ('a', ?, 10)", [(t["at"],) for t in ticks])
+        db.executemany("INSERT INTO load_activity VALUES ('a', :at, :wait_event, :query_key, :usename, :client, "
+                       ":application, :datname, :backend_type, :sessions)", rows)
+    expected = bucket_samples(ticks, rows, 900, 900, slice, filter_dimension, filter_value, {})
+    actual = await read_load("a", 900, 900, slice, filter_dimension, filter_value)
+    assert [s["key"] for s in actual["series"]] == [s["key"] for s in expected["series"]]
+    assert actual["buckets"] == expected["buckets"]
+    assert actual["latest"] == expected["latest"] and actual["total_aas"] == pytest.approx(expected["total_aas"])
+    top = await read_top("a", 900, 900, slice, filter_dimension, filter_value)
+    selected = [r for r in rows if filter_dimension is None or r[load.DIMENSIONS[filter_dimension]] == filter_value]
+    column = load.DIMENSIONS[slice]
+    for row in top["rows"]:
+        total = sum(r["sessions"] for r in selected if r[column] == row["key"])
+        assert row["aas"] == pytest.approx(total / len(ticks))
