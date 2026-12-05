@@ -23,11 +23,13 @@ Grafana Cloud already advertises plans, waits, trace correlation, and AI tuning 
 
 Decided on December 4, 2026, after v0.2.0 closed the first milestone. There are no known users yet, so feedback comes before the next large feature.
 
-| Milestone | Outcome | Starts when |
+| Milestone | Outcome | Status / starts when |
 |---|---|---|
-| M2: Make v0.2.0 easy to try and ask for feedback | Setup and connection guides, an accurate landing page, a feedback form, small known defects fixed. Tracked in [#19](https://github.com/arnab2001/Optischema-Slim/issues/19). | Now |
-| M3: Keep collecting without a laptop | A published image and Kubernetes manifests for one always-on instance next to any reachable PostgreSQL (in-cluster, CloudNativePG or RDS), a monitoring-role script and certificate verification. | After M2 |
+| M2: Make v0.2.0 easy to try and ask for feedback | Setup and connection guides, an accurate landing page, a feedback form, small known defects fixed. Tracked in [#19](https://github.com/arnab2001/Optischema-Slim/issues/19). | Shipped with the v0.2.0 docs on 2026-12-04; usability check [#11](https://github.com/arnab2001/Optischema-Slim/issues/11) is still open. |
+| M3: Keep collecting without a laptop | A published image and Kubernetes manifests for one always-on instance next to any reachable PostgreSQL (in-cluster, CloudNativePG or RDS), a monitoring-role script and certificate verification. Tracked in [#29](https://github.com/arnab2001/Optischema-Slim/issues/29). | Shipped in v0.3.0 on 2026-12-05. |
 | M4: Post the measured verdict to the pull request | CI marks the deployment and comments the before/after verdict on the PR. | Only if at least three people outside the project ask for it in M2 feedback |
+
+Candidate next milestones are in [future directions](future-directions.md): M5 load at a glance, M6 locks and blocking.
 
 Options kept for later, each started only on a concrete request: CloudNativePG writer/reader member separation, OTLP export of OptiSchema's own events, RDS IAM authentication and an ECS example. Accepting OTLP data is not planned, because existing collectors already send PostgreSQL query statistics to existing backends.
 

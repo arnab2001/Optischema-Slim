@@ -40,6 +40,8 @@ MANIFEST
 # Documentation (keep only key top-level files)
 *.md
 !README.md
+!CHANGELOG.md
+!.github/pull_request_template.md
 !LICENSE
 !CODE_OF_CONDUCT.md
 !CONTRIBUTING.md

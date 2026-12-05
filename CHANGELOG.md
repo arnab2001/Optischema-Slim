@@ -1,0 +1,82 @@
+# Changelog
+
+All notable changes to OptiSchema Slim are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
+
+Every pull request adds its entry under **Unreleased**. A release moves those entries under a new version heading.
+
+## [Unreleased]
+
+### Added
+
+- This changelog, backfilled for v0.2.0 and v0.3.0.
+- A CI check that fails a pull request without an entry here, a pull request template, and a `skip-changelog` label for changes with nothing to tell users.
+
+### Changed
+
+- One logo everywhere: the query-plan mark from the app now appears in the landing header, favicons, the README and social previews, replacing the "OS" monogram and the stock database icon.
+- README and landing page describe the Kubernetes install, the monitoring role and certificate verification; roadmap marks M2 and M3 shipped.
+
+### Removed
+
+- The duplicate "OS" monogram images.
+- Unused Supabase waitlist function and its `VITE_SUPABASE_ANON_KEY` environment variable.
+- Unused mockup images with retired branding.
+
+## [0.3.0] - 2026-12-05
+
+Keep collecting without a laptop: run one always-on instance next to your database.
+
+### Added
+
+- Published container image `ghcr.io/arnab2001/optischema-slim` for amd64 and arm64. Release tags publish it after the backend tests and a health-check smoke test pass. `latest` tracks the newest stable release, and release candidates never move it. ([#30](https://github.com/arnab2001/Optischema-Slim/pull/30))
+- Kubernetes manifests in `deploy/kubernetes`: one replica, a volume for history, the connection string from a Secret, observation-only mode, a non-root security context, and example Secret and NetworkPolicy. A kind smoke test checks that history survives a pod restart and that a report spanning the restart names the break. ([#31](https://github.com/arnab2001/Optischema-Slim/pull/31))
+- `/api/health/live`, a liveness endpoint that does not query the database. ([#31](https://github.com/arnab2001/Optischema-Slim/pull/31))
+- `scripts/monitoring-role.sql`, which creates a least-privilege role (`pg_monitor`, `CONNECT`, `EXECUTE` on `pg_control_system()`), with optional `hypopg` and `explain_schema`. CI checks it on PostgreSQL 14 and 18. ([#32](https://github.com/arnab2001/Optischema-Slim/pull/32))
+- Certificate verification guidance for `sslmode=verify-full` and `sslrootcert`, including the Amazon RDS CA bundle and CA mounts for Docker and Kubernetes. ([#33](https://github.com/arnab2001/Optischema-Slim/pull/33))
+- CI workflows for the image, the Kubernetes smoke test, the monitoring role and live TLS verification.
+
+### Changed
+
+- The README, the setup guide and the landing page use the published image instead of a local build. ([#30](https://github.com/arnab2001/Optischema-Slim/pull/30))
+- TLS failures now say what is wrong: a certificate that does not match the host, a CA that is not trusted, an expired certificate, an unreadable CA file, or a missing `sslrootcert`. ([#33](https://github.com/arnab2001/Optischema-Slim/pull/33))
+
+### Fixed
+
+- With `DATABASE_URL` set, OptiSchema connected once at startup and stayed disconnected if PostgreSQL was not ready yet. It now retries with backoff, and stops retrying once someone connects, switches or disconnects in the UI. ([#31](https://github.com/arnab2001/Optischema-Slim/pull/31))
+- Reopening a saved connection used `sslmode=require` at most, which silently dropped `verify-full`. Saved connections now keep `sslmode` and `sslrootcert`. ([#33](https://github.com/arnab2001/Optischema-Slim/pull/33))
+- A malformed connection URL returned a server error instead of a connection message. ([#33](https://github.com/arnab2001/Optischema-Slim/pull/33))
+
+## [0.2.0] - 2026-12-04
+
+Track the outcome of one PostgreSQL change.
+
+### Added
+
+- Tracked queries: pick a statement from `pg_stat_statements`, mark a deployment, and compare call counts and mean execution time per call between a baseline window and a comparison window. Statistics resets, gaps and restarts make a result inconclusive and say why. ([#12](https://github.com/arnab2001/Optischema-Slim/pull/12))
+- Measured visibility: the share of server statement time the role can list, the roles hidden without `pg_read_all_stats`, and a move to the database where the work runs. ([#12](https://github.com/arnab2001/Optischema-Slim/pull/12))
+- A seeded demo (`docker-compose.outcome.yml` and `demo/query-outcome.sh`) with Improvement, Regression and Inconclusive fixtures. ([#12](https://github.com/arnab2001/Optischema-Slim/pull/12))
+- Setup and connect-a-database guides. ([#21](https://github.com/arnab2001/Optischema-Slim/pull/21))
+- Feedback and bug issue forms, and a **Share feedback** link in the app. ([#22](https://github.com/arnab2001/Optischema-Slim/pull/22))
+
+### Changed
+
+- The landing page describes v0.2.0 and is served at the site root. ([#20](https://github.com/arnab2001/Optischema-Slim/pull/20))
+
+### Fixed
+
+- The stale check compared the database clock with the app clock. ([#23](https://github.com/arnab2001/Optischema-Slim/pull/23))
+- The collector lock failed to import on Windows. ([#23](https://github.com/arnab2001/Optischema-Slim/pull/23))
+- A stale plaintext `active_connection` setting is removed at startup. ([#23](https://github.com/arnab2001/Optischema-Slim/pull/23))
+
+### Removed
+
+- The broken sandbox Compose file and its load generator targets. ([#23](https://github.com/arnab2001/Optischema-Slim/pull/23))
+
+## [0.0.1] - 2026-02-11
+
+- First tagged release.
+
+[Unreleased]: https://github.com/arnab2001/Optischema-Slim/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/arnab2001/Optischema-Slim/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/arnab2001/Optischema-Slim/compare/v0.0.1...v0.2.0
+[0.0.1]: https://github.com/arnab2001/Optischema-Slim/releases/tag/v0.0.1

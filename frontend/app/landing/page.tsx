@@ -1,10 +1,12 @@
 import type * as React from "react";
 import { useState } from "react";
-import { ArrowRight, Check, Copy, Database, Github } from "lucide-react";
+import { ArrowRight, Check, Copy, Github } from "lucide-react";
+import { Logomark } from "@/components/layout/logomark";
 
 const REPO = "https://github.com/arnab2001/Optischema-Slim";
 const SETUP_GUIDE = `${REPO}/blob/main/docs/setup.md`;
 const CONNECT_GUIDE = `${REPO}/blob/main/docs/connect-database.md`;
+const KUBERNETES_GUIDE = `${REPO}/blob/main/deploy/kubernetes/README.md`;
 const FEEDBACK = `${REPO}/issues/new?template=feedback.yml`;
 
 const DEMO_COMMAND = "OPTISCHEMA_IMAGE=ghcr.io/arnab2001/optischema-slim:latest \\\n  docker compose -f docker-compose.outcome.yml up -d";
@@ -40,7 +42,7 @@ export default function LandingPage() {
       <header className="border-b wb-rule bg-[var(--wb-surface)]">
         <nav aria-label="Primary" className="mx-auto flex h-14 max-w-[1080px] items-center justify-between gap-4 px-5">
           <a href="#main" className="flex items-center gap-2 font-semibold tracking-tight">
-            <Database className="size-5 text-[var(--wb-accent)]" aria-hidden="true" />
+            <Logomark className="size-5 text-[var(--wb-accent)]" />
             OptiSchema Slim
           </a>
           <ul className="flex items-center gap-1 text-sm">
@@ -120,7 +122,8 @@ export default function LandingPage() {
               <h2 id="coverage-title" className="landing-h2">Know what you cannot see</h2>
               <p className="landing-lede">
                 PostgreSQL counts every role's statements but shows their text only to roles that may read all
-                statistics. OptiSchema measures that gap instead of hiding it.
+                statistics. OptiSchema measures that gap instead of hiding it. Use the{' '}
+                <a className="landing-inline-link" href={`${REPO}/blob/main/scripts/monitoring-role.sql`}>monitoring-role script</a> for a dedicated least-privilege role.
               </p>
               <ul className="mt-6 space-y-3 text-sm leading-relaxed text-[var(--wb-muted)]">
                 <li><strong className="font-medium text-[var(--wb-text)]">Coverage.</strong> The share of the server's statement time the list actually covers.</li>
@@ -151,7 +154,7 @@ export default function LandingPage() {
         <section id="quickstart" aria-labelledby="quickstart-title" className="border-t wb-rule bg-[var(--wb-surface)]">
           <div className="mx-auto max-w-[1080px] px-5 py-16">
             <h2 id="quickstart-title" className="landing-h2">Quickstart</h2>
-            <p className="landing-lede">Docker is the only requirement. The seeded comparison runs from a clone of the repository; your own database needs only the published image.</p>
+            <p className="landing-lede">The seeded demo needs Docker with Compose and a checkout of the repository. To connect your own database, run the published image with Docker or <a className="landing-inline-link" href={KUBERNETES_GUIDE}>Kubernetes</a> for always-on collection.</p>
             <div className="mt-10 grid gap-8 lg:grid-cols-2">
               <QuickstartPath
                 title="See a finished comparison"
@@ -161,7 +164,7 @@ export default function LandingPage() {
               <QuickstartPath
                 title="Connect your own database"
                 command={RUN_COMMAND}
-                after={<>Open <code className="wb-mono">http://127.0.0.1:8080</code> and enter an address the container can reach. You need <code className="wb-mono">pg_stat_statements</code> 1.9 or later, preloaded. HypoPG is optional. The <a className="landing-inline-link" href={CONNECT_GUIDE}>connection guide</a> covers roles, TLS, port-forwards and managed services.</>}
+                after={<>Open <code className="wb-mono">http://127.0.0.1:8080</code> and enter an address the container can reach. You need <code className="wb-mono">pg_stat_statements</code> 1.9 or later, preloaded. HypoPG is optional. The <a className="landing-inline-link" href={CONNECT_GUIDE}>connection guide</a> covers roles, TLS, port-forwards and managed services, including <a className="landing-inline-link" href={`${CONNECT_GUIDE}#verify-the-server-certificate`}>certificate verification</a> with <code className="wb-mono">sslmode=verify-full</code> and <code className="wb-mono">sslrootcert</code>.</>}
               />
             </div>
           </div>

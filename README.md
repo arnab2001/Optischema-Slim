@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="frontend/public/image.png" alt="OptiSchema logo" height="120">
+  <img src="frontend/public/logo.svg" alt="OptiSchema Slim logo" height="96">
   <p><strong>Prove a PostgreSQL change made queries faster.</strong></p>
   <a href="https://github.com/arnab2001/Optischema-Slim/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="MIT license"></a>
   <a href="https://github.com/arnab2001/Optischema-Slim/releases"><img src="https://img.shields.io/github/v/release/arnab2001/Optischema-Slim" alt="Latest release"></a>
@@ -31,16 +31,26 @@ docker run --rm -p 127.0.0.1:8080:8080 -v optischema-history:/app/data ghcr.io/a
 
 Open `http://127.0.0.1:8080` and connect.
 
+**Run it in Kubernetes.** One always-on instance keeps collecting when your laptop sleeps.
+From a checkout, follow the [Kubernetes guide](deploy/kubernetes/README.md) to create the namespace and connection Secret, then apply the manifests:
+
+```sh
+kubectl apply -k deploy/kubernetes
+```
+
 ## Guides
 
-- [Set up OptiSchema Slim](docs/setup.md): the Docker demo, the image, a demo without Docker, local development, configuration, upgrades.
-- [Connect a database](docs/connect-database.md): Docker and Kubernetes addresses, managed services, `pg_stat_statements`, a least-privilege role, troubleshooting.
+- [Set up OptiSchema Slim](docs/setup.md): the Docker demo, the image, [Kubernetes](docs/setup.md#run-in-kubernetes), a demo without Docker, local development, configuration, upgrades.
+- [Connect a database](docs/connect-database.md): Docker and [Kubernetes addresses](docs/connect-database.md#kubernetes), managed services, `pg_stat_statements`, a least-privilege role, troubleshooting.
+- [Run OptiSchema in Kubernetes](deploy/kubernetes/README.md): an always-on instance with persistent history.
+- [Monitoring role script](scripts/monitoring-role.sql): create a least-privilege database role.
+- [Verify the server certificate](docs/connect-database.md#verify-the-server-certificate): use `sslmode=verify-full` with `sslrootcert`.
 - [Measure one PostgreSQL change](demo/query-outcome.md): the seeded fixtures and measured collection overhead.
 
 ## Requirements
 
 - PostgreSQL 14 or later with `pg_stat_statements` for tracking outcomes. The Monitor works on PostgreSQL 12 and later.
-- Docker (images for amd64 and arm64), or Python 3.11 and Node.js 20 for local development.
+- Docker (images for amd64 and arm64), Kubernetes for an always-on install, or Python 3.11 and Node.js 20 for local development.
 
 ## Feedback
 
@@ -48,4 +58,4 @@ OptiSchema is built by one developer, and feedback decides what comes next. [Rep
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md) and the [changelog](CHANGELOG.md).

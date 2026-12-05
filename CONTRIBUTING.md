@@ -15,6 +15,7 @@ Follow [Local development](docs/setup.md#local-development). It covers installin
 
 - Link the issue the change addresses.
 - Keep one topic per pull request. Cleanup goes in its own pull request.
+- Add an entry under `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md): what changed, from a user's point of view, under Added, Changed, Fixed, Removed or Security. CI checks for it. For changes with nothing to tell users, such as CI-only edits, add the `skip-changelog` label.
 - Before opening it, run the backend tests and the frontend checks:
 
   ```sh

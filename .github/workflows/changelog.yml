@@ -1,0 +1,24 @@
+name: Changelog
+
+# Every pull request records its change under "## [Unreleased]" in CHANGELOG.md.
+# Add the "skip-changelog" label for changes with nothing to tell users, such as
+# CI-only edits or typo fixes.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+jobs:
+  entry:
+    if: ${{ !contains(github.event.pull_request.labels.*.name, 'skip-changelog') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Require a CHANGELOG.md entry
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: python3 .github/scripts/check_changelog.py "$BASE"

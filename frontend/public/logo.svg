@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>OptiSchema Slim</title>
+  <rect width="64" height="64" rx="14.08" fill="#2f72b6" />
+  <g transform="translate(11.52 11.52) scale(2.56)" color="#ffffff" fill="none">
+    <circle cx="3.5" cy="3.5" r="1.75" fill="currentColor" />
+    <circle cx="3.5" cy="12.5" r="1.75" fill="currentColor" opacity=".6" />
+    <circle cx="12.5" cy="8" r="2.25" fill="currentColor" />
+    <path d="M5 4.2 10.4 7.1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+    <path d="M5 11.8 10.4 8.9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="1.2 1.8" opacity=".6" />
+  </g>
+</svg>
