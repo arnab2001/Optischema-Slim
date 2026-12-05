@@ -1,18 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
   <title>OptiSchema Slim</title>
-  <rect width="1200" height="630" fill="#0c0d0f" />
-  <svg x="100" y="235" width="160" height="160" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14.08" fill="#2f72b6" />
-  <g transform="translate(11.52 11.52) scale(2.56)" color="#ffffff" fill="none">
-    <circle cx="3.5" cy="3.5" r="1.75" fill="currentColor" />
-    <circle cx="3.5" cy="12.5" r="1.75" fill="currentColor" opacity=".6" />
-    <circle cx="12.5" cy="8" r="2.25" fill="currentColor" />
-    <path d="M5 4.2 10.4 7.1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
-    <path d="M5 11.8 10.4 8.9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="1.2 1.8" opacity=".6" />
-  </g>
+  <rect width="1200" height="630" fill="#f4f6f9" />
+  <svg x="100" y="235" width="160" height="160" viewBox="89 92 845 845">
+    <rect x="89" y="92" width="845" height="845" rx="170" fill="#0b1521"/>
+    <path fill="#ffffff" d="M281 311h132v80h-132zM201 391h80v240h-80zM413 391h80v240h-80zM281 631h132v80h-132zM533 311h180v80h-180zM533 391h78v80h-78zM533 471h210v80h-210zM743 551h80v80h-80zM533 631h78v80h-78zM623 631h200v80h-200z"/>
+    <line x1="713" y1="351" x2="745" y2="351" stroke="#2b6efd" stroke-width="3"/>
+    <circle cx="782" cy="351" r="39" fill="#2b6efd"/>
   </svg>
-  <g fill="#e7e9ec" font-family="Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif">
+  <g fill="#0b1521" font-family="Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif">
     <text x="300" y="306" font-size="56" font-weight="700">OptiSchema Slim</text>
-    <text x="300" y="354" font-size="26">Prove a PostgreSQL change made queries faster.</text>
+    <text x="300" y="354" font-size="26" fill="#3b4656">Prove a PostgreSQL change made queries faster.</text>
   </g>
 </svg>
