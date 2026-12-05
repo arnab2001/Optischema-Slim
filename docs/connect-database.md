@@ -158,6 +158,8 @@ It creates `optischema_monitor` (change it with `-v role=NAME`), grants `pg_moni
 | `-v hypopg=on` | Creates the `hypopg` extension so suggested indexes can be tested. HypoPG must be installed on the server. |
 | `-v explain_schema=public` | Grants `SELECT` on every table in that schema, so `EXPLAIN` and index suggestions work. The role can then read that schema's data. |
 
+The lock tree needs `pg_read_all_stats` (included in `pg_monitor`) to see other roles' sessions. Without it, the tree warns that those sessions are hidden.
+
 `pg_monitor` includes `pg_read_all_stats`, so OptiSchema sees every role's statements. The role cannot change data or schema, and cannot reset statistics. CI checks this on PostgreSQL 14 and 18: as the role, `CREATE TABLE`, `CREATE INDEX`, `INSERT` and `pg_stat_statements_reset()` all fail with a permission error.
 
 To run the same grants by hand:

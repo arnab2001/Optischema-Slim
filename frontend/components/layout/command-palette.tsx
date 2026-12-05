@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-    Activity, GitCompareArrows, Stethoscope, Settings, Database, RefreshCw,
+    Activity, Lock, GitCompareArrows, Stethoscope, Settings, Database, RefreshCw,
     Moon, Sun, Pause, Play, PanelLeft, CornerDownLeft,
 } from "lucide-react";
 import { useAppStore } from "@/store/appStore";
@@ -43,6 +43,7 @@ export function CommandPalette() {
 
     const commands: Command[] = useMemo(() => [
         {id: "monitor", label: "Monitor", group: "Go to", icon: icon(Activity), keys: "G M", run: go("/dashboard")},
+        {id: "locks", label: "Locks", group: "Go to", icon: icon(Lock), keys: "G L", run: go("/locks")},
         {id: "tracked", label: "Tracked queries", group: "Go to", icon: icon(GitCompareArrows), keys: "G T", run: go("/tracked-queries")},
         {id: "health", label: "Health", group: "Go to", icon: icon(Stethoscope), keys: "G H", run: go("/health")},
         {id: "settings", label: "Settings", group: "Go to", icon: icon(Settings), keys: "G S", run: go("/settings")},
@@ -82,7 +83,7 @@ export function CommandPalette() {
             const key = event.key.toLowerCase();
             if (pendingG && Date.now() - pendingG < 900) {
                 pendingG = 0;
-                const target = {m: "/dashboard", t: "/tracked-queries", h: "/health", s: "/settings"}[key];
+                const target = {m: "/dashboard", l: "/locks", t: "/tracked-queries", h: "/health", s: "/settings"}[key];
                 if (target) { event.preventDefault(); navigate(target); }
                 return;
             }
@@ -105,7 +106,7 @@ export function CommandPalette() {
             setQuery("");
             setActive(0);
             requestAnimationFrame(() => inputRef.current?.focus());
-            ["/dashboard", "/tracked-queries", "/health", "/settings"].forEach(preloadRoute);
+            ["/dashboard", "/locks", "/tracked-queries", "/health", "/settings"].forEach(preloadRoute);
         } else {
             returnFocus.current?.focus?.();
         }

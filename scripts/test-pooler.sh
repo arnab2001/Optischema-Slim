@@ -31,7 +31,7 @@ stop_app() {
 }
 cleanup() {
   stop_app
-  docker rm -f "$NAME-pooler" "$NAME-pg" >/dev/null 2>&1 || true
+  docker rm -f --volumes "$NAME-pooler" "$NAME-pg" >/dev/null 2>&1 || true
   docker network rm "$NAME" >/dev/null 2>&1 || true
   rm -rf "$WORK"
 }

@@ -34,7 +34,7 @@ function ShellLayout() {
   );
 }
 
-const {home: Home, dashboard: Dashboard, tracked: Tracked, health: Health, settings: Settings, saved: Saved} = routes;
+const {home: Home, dashboard: Dashboard, locks: Locks, tracked: Tracked, health: Health, settings: Settings, saved: Saved} = routes;
 
 export function App() {
   return (
@@ -44,6 +44,7 @@ export function App() {
         <Route path="/" element={<Suspense fallback={null}><Home.Component /></Suspense>} />
         <Route element={<ShellLayout />}>
           <Route path="/dashboard" element={<Dashboard.Component />} />
+          <Route path="/locks" element={<Locks.Component />} />
           <Route path="/tracked-queries" element={<Tracked.Component />} />
           <Route path="/health" element={<Health.Component />} />
           <Route path="/settings" element={<Settings.Component />} />
