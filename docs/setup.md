@@ -161,6 +161,7 @@ Set these as environment variables on the container or the backend process.
 | `DB_POOL_MAX_IDLE_SECONDS` | `300` | Close inactive pool connections after this many seconds; 0 disables idle expiry. |
 | `DB_POOLER` | `none` | `none` or `transaction`. Use `transaction` through PgBouncer or RDS Proxy to disable the prepared statement cache and omit the `search_path` startup parameter. |
 | `OBSERVATION_ONLY` | `false` | Keep the startup connection fixed and stop the UI from changing it. |
+| `LOAD_SAMPLE_INTERVAL` | `10` | Seconds between instance-wide database load snapshots (clamped to 1–300). |
 | `POLLING_INTERVAL` | `30` | Seconds between samples of tracked queries (2 to 3600). |
 | `CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Browser origins allowed to call the API directly. |
 | `LLM_PROVIDER` | `gemini` | `gemini`, `openai`, `deepseek` or `ollama`. |

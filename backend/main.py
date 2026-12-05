@@ -99,7 +99,9 @@ async def _lifespan(app: FastAPI):
 
     # Start background task for decommission snapshots (every 24h)
     from services.collector import collection_loop
+    from services.load_sampler import sampling_loop
     collector = asyncio.create_task(collection_loop())
+    load_task = asyncio.create_task(sampling_loop())
     snapshot_task = asyncio.create_task(_decommission_snapshot_loop())
 
     logger.info("OptiSchema backend started successfully")
@@ -110,7 +112,7 @@ async def _lifespan(app: FastAPI):
 
         # Shutdown
         logger.info("Shutting down OptiSchema backend...")
-        tasks = [t for t in (collector, snapshot_task, connect_task) if t]
+        tasks = [t for t in (collector, load_task, snapshot_task, connect_task) if t]
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
