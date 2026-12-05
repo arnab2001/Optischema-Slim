@@ -1,3 +1,4 @@
+import type { LockSummary } from "@/hooks/useLockTree";
 import { useEffect, useState } from "react";
 import { Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { queryMetricsApi } from "@/hooks/useQueryMetrics";
@@ -24,10 +25,11 @@ const color = (name: string) => colors[name] ?? "#889694";
 const windows = [[900, "15m"], [3600, "1h"], [21600, "6h"], [86400, "24h"]] as const;
 const timeLabel = (at: number) => new Date(at * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"});
 
-export function DatabaseLoad() {
+export function DatabaseLoad({onLocksChange}: {onLocksChange?: (summary: LockSummary | null) => void}) {
   const connected = useConnectionStore(s => s.isConnected);
   const host = useConnectionStore(s => s.host);
   const database = useConnectionStore(s => s.database);
+  const savedConnectionId = useConnectionStore(s => s.savedConnectionId);
   const isDark = useAppStore(s => s.theme) === "dark";
   const [windowSeconds, setWindowSeconds] = useState(3600);
   const [data, setData] = useState<Load | null>(null);
@@ -37,6 +39,7 @@ export function DatabaseLoad() {
   useEffect(() => {
     setData(null);
     setError("");
+    onLocksChange?.(null);
     if (!connected) return;
     let disposed = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -48,6 +51,17 @@ export function DatabaseLoad() {
       if (document.hidden || disposed) return;
       const request = new AbortController();
       controller = request;
+      if (onLocksChange) {
+        void fetch(`${queryMetricsApi}/api/locks/tree`, {signal: request.signal})
+          .then(async response => {
+            if (!response.ok) throw new Error("Lock snapshot unavailable");
+            const tree = await response.json();
+            if (!disposed && !request.signal.aborted) onLocksChange(tree.summary);
+          })
+          .catch(() => {
+            if (!disposed && !request.signal.aborted) onLocksChange(null);
+          });
+      }
       try {
         const response = await fetch(`${queryMetricsApi}/api/metrics/load?window=${windowSeconds}`, {signal: request.signal});
         const result = await response.json();
@@ -75,7 +89,7 @@ export function DatabaseLoad() {
       document.removeEventListener("visibilitychange", refresh);
       window.removeEventListener("optischema:refresh", refresh);
     };
-  }, [connected, host, database, windowSeconds]);
+  }, [connected, host, database, savedConnectionId, windowSeconds, onLocksChange]);
 
   const hasSamples = data?.buckets.some(b => b.samples > 0);
   const fresh = data?.latest_at != null && Date.now() / 1000 - data.latest_at <= data.interval_seconds * 2;

@@ -11,6 +11,7 @@ function page<T extends ComponentType>(load: () => Promise<{ default: T }>) {
 export const routes = {
   home: page(() => import("@/app/page")),
   dashboard: page(() => import("@/app/dashboard/page")),
+  locks: page(() => import("@/app/locks/page")),
   tracked: page(() => import("@/app/tracked-queries/page")),
   health: page(() => import("@/app/health/page")),
   settings: page(() => import("@/app/settings/page")),
@@ -20,6 +21,7 @@ export const routes = {
 const byPath: Record<string, () => Promise<unknown>> = {
   "/": routes.home.preload,
   "/dashboard": routes.dashboard.preload,
+  "/locks": routes.locks.preload,
   "/tracked-queries": routes.tracked.preload,
   "/health": routes.health.preload,
   "/settings": routes.settings.preload,
