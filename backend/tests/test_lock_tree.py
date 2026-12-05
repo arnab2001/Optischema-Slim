@@ -75,7 +75,7 @@ def test_cycles_have_one_representative_and_finite_children(pids):
 
 
 def test_empty():
-    assert build_lock_tree([]) == dict(roots=[], cycles=[], summary=dict(
+    assert build_lock_tree([]) == dict(roots=[], cycles=[], graph=dict(nodes=[], edges=[], implied_edges=0, truncated=0), summary=dict(
         blocked_sessions=0, root_blockers=0, longest_wait_seconds=0, idle_in_transaction_roots=0))
 
 
@@ -118,6 +118,8 @@ def test_endpoint_snapshot(monkeypatch):
     assert data["reads_all_sessions"] is True
     assert data["roots"][0]["children"][0]["relation"] == "t"
     assert data["summary"]["blocked_sessions"] == 1
+    assert data["graph"]["edges"] == [dict(**{"from": 1, "to": 2}, mode="AccessShareLock",
+                                         locktype=None, target="t", in_cycle=False)]
     assert pool.calls == 1
 
 
@@ -191,3 +193,78 @@ def test_cycle_under_a_natural_root_adds_no_extra_root():
     ])
     assert [r["pid"] for r in tree["roots"]] == [1]
     assert tree["summary"]["root_blockers"] == 1 and tree["cycles"] == [[2, 3]]
+
+def test_graph_chain_and_counts():
+    graph = build_lock_tree([session(1), session(2, [1], 12, mode="ShareLock", relation="orders"),
+                             session(3, [2], 5), session(99, [99])])["graph"]
+    nodes = {n["pid"]: n for n in graph["nodes"]}
+    assert set(nodes) == {1, 2, 3}
+    assert [(nodes[p]["blocks"], nodes[p]["blocked_total"]) for p in (1, 2, 3)] == [(1, 2), (1, 1), (0, 0)]
+    assert [nodes[p]["root"] for p in (1, 2, 3)] == [True, False, False]
+    assert graph["edges"][0] == dict(**{"from": 1, "to": 2}, mode="ShareLock", locktype=None, target="orders", in_cycle=False)
+
+
+def test_graph_multiple_blockers_and_distinct_descendants():
+    graph = build_lock_tree([session(1), session(2, [1]), session(3, [1, 2, 2]),
+                             session(4, [3])])["graph"]
+    # 1 -> 3 is implied by 1 -> 2 -> 3, so it is not drawn.
+    assert {(e["from"], e["to"]) for e in graph["edges"]} == {(1, 2), (2, 3), (3, 4)}
+    assert graph["implied_edges"] == 1
+    assert {n["pid"]: n["blocked_total"] for n in graph["nodes"]} == {1: 3, 2: 2, 3: 1, 4: 0}
+
+
+def test_graph_lock_queue_draws_one_arrow_per_waiter():
+    # Each queued waiter is blocked by everyone ahead of it.
+    sessions = [session(1)] + [session(p, list(range(1, p))) for p in range(2, 301)]
+    graph = build_lock_tree(sessions)["graph"]
+    assert {(e["from"], e["to"]) for e in graph["edges"]} == {(p - 1, p) for p in range(2, 301)}
+    assert graph["implied_edges"] == sum(range(1, 299))
+
+
+def test_graph_independent_blockers_both_drawn():
+    graph = build_lock_tree([session(1), session(2), session(3, [1, 2])])["graph"]
+    assert {(e["from"], e["to"]) for e in graph["edges"]} == {(1, 3), (2, 3)}
+    assert graph["implied_edges"] == 0
+
+
+def test_graph_cycle_edges_only_within_same_cycle():
+    graph = build_lock_tree([session(1), session(2, [1, 3]), session(3, [2]),
+                             session(4, [3, 5]), session(5, [4])])["graph"]
+    assert {(e["from"], e["to"]) for e in graph["edges"] if e["in_cycle"]} == {(2, 3), (3, 2), (4, 5), (5, 4)}
+    assert {n["pid"]: n["blocked_total"] for n in graph["nodes"]} == {1: 4, 2: 3, 3: 3, 4: 1, 5: 1}
+
+
+@pytest.mark.parametrize("fields,target", [
+    ({"relation": "orders"}, "orders"),
+    ({"transactionid": "42"}, "transaction 42"),
+    ({"virtualxid": "3/7"}, "virtual transaction 3/7"),
+    ({"locktype": "advisory"}, "advisory"),
+])
+def test_graph_placeholders_and_targets(fields, target):
+    graph = build_lock_tree([session(10, [999, 0], **fields)])["graph"]
+    nodes = {n["pid"]: n for n in graph["nodes"]}
+    assert nodes[999]["unknown"] and nodes[999]["root"]
+    assert nodes[0]["unknown"] and nodes[0]["state"] == "prepared transaction"
+    assert {e["target"] for e in graph["edges"]} == {target}
+    assert len(graph["edges"]) == 2
+
+
+def test_graph_cap_preserves_roots_and_breadth_first_neighbors():
+    rows = [session(1)] + [session(p, [p - 1]) for p in range(2, 1201)]
+    rows += [session(2000), session(2001, [2000])]
+    graph = build_lock_tree(rows)["graph"]
+    pids = {n["pid"] for n in graph["nodes"]}
+    assert len(pids) == 400 and graph["truncated"] == 802
+    assert {1, 2, 2000, 2001} <= pids
+    assert 399 not in pids
+    assert all(e["from"] in pids and e["to"] in pids for e in graph["edges"])
+    assert next(n for n in graph["nodes"] if n["pid"] == 1)["blocked_total"] == 1199
+
+
+def test_graph_rootless_cycle_and_disconnected_sessions():
+    graph = build_lock_tree([session(1, [2]), session(2, [1]), session(3, [2]),
+                             session(9)])["graph"]
+    assert {n["pid"] for n in graph["nodes"]} == {1, 2, 3}
+    assert not any(n["root"] for n in graph["nodes"])
+    assert {n["pid"]: n["blocked_total"] for n in graph["nodes"]} == {1: 2, 2: 2, 3: 0}
+    assert graph["truncated"] == 0
