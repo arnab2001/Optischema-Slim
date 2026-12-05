@@ -8,6 +8,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 
 // Heavy, on-demand pieces: recharts and the inspector load only when opened.
 const loadInspector = () => import("@/components/inspector/inspector-sheet");
+const DatabaseLoad = lazy(() => import("@/components/dashboard/database-load").then(m => ({default: m.DatabaseLoad})));
 const ChartsRow = lazy(() => import("@/components/dashboard/charts-row").then(m => ({default: m.ChartsRow})));
 const InspectorSheet = lazy(() => loadInspector().then(m => ({default: m.InspectorSheet})));
 import { useQueryMetrics, queryMetricsApi } from "@/hooks/useQueryMetrics";
@@ -219,6 +220,8 @@ export default function DashboardPage() {
             </Link>
           </div>
         </header>
+
+        <Suspense fallback={<div className="wb-skeleton h-80 rounded-lg" />}><DatabaseLoad /></Suspense>
 
         {isConnected && metrics.length > 0 && <dl className="wb-surface grid grid-cols-2 divide-[var(--wb-border)] md:grid-cols-4 md:divide-x">
           {[

@@ -7,7 +7,7 @@ import os
 from typing import Optional
 
 from pydantic_settings import BaseSettings
-from pydantic import Field
+from pydantic import Field, field_validator
 
 
 class Settings(BaseSettings):
@@ -39,6 +39,13 @@ class Settings(BaseSettings):
     top_queries_limit: int = Field(default=10, env="TOP_QUERIES_LIMIT")
     analysis_interval: int = Field(default=60, env="ANALYSIS_INTERVAL")  # seconds
     
+    load_sample_interval: int = 10
+
+    @field_validator("load_sample_interval")
+    @classmethod
+    def clamp_load_interval(cls, value: int) -> int:
+        return max(1, min(value, 300))
+
     # LLM Configuration
     gemini_api_key: Optional[str] = Field(default=None, env="GEMINI_API_KEY")
     deepseek_api_key: Optional[str] = Field(default=None, env="DEEPSEEK_API_KEY")

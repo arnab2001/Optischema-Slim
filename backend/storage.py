@@ -36,6 +36,14 @@ async def init_db():
         # Optimize for local development (faster writes, acceptable risk for local-only tool)
         await db.execute("PRAGMA synchronous=NORMAL")
         await db.execute("BEGIN IMMEDIATE")
+        await db.execute("""CREATE TABLE IF NOT EXISTS load_samples (
+            target TEXT NOT NULL, at REAL NOT NULL, wait_class TEXT NOT NULL,
+            sessions INTEGER NOT NULL, PRIMARY KEY(target, at, wait_class))""")
+        await db.execute("""CREATE TABLE IF NOT EXISTS load_ticks (
+            target TEXT NOT NULL, at REAL NOT NULL, interval_seconds INTEGER NOT NULL,
+            PRIMARY KEY(target, at))""")
+        await db.execute("CREATE INDEX IF NOT EXISTS load_samples_by_time ON load_samples(at)")
+        await db.execute("CREATE INDEX IF NOT EXISTS load_ticks_by_time ON load_ticks(at)")
 
         await db.execute("""CREATE TABLE IF NOT EXISTS tracked_queries (
             id INTEGER PRIMARY KEY, target TEXT NOT NULL, queryid TEXT NOT NULL,

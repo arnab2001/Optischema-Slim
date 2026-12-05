@@ -3,6 +3,8 @@ Metrics Router for OptiSchema Slim.
 Exposes endpoints for fetching query metrics.
 """
 
+import time
+
 from fastapi import APIRouter, HTTPException, Query
 from typing import List, Dict, Any, Optional
 
@@ -46,6 +48,24 @@ async def get_db_info():
     """
     db_info = await metric_service.fetch_db_info()
     return db_info
+
+@router.get("/load")
+async def get_load(window: int = Query(default=3600)):
+    from services.load_sampler import BUCKET_SECONDS, read_load, sampler
+
+    if window not in BUCKET_SECONDS:
+        raise HTTPException(422, "Window must be 900, 3600, 21600, or 86400 seconds.")
+    pool = await connection_manager.get_pool()
+    generation = connection_manager.generation
+    target = target_id(pool) if pool else None
+    if not target:
+        raise HTTPException(409, "Connect to a database with tracking identity access to view load.")
+    result = await read_load(target, window, time.time())
+    if generation != connection_manager.generation or target_id(pool) != target:
+        raise HTTPException(409, "The connected database changed. Refresh to view its load.")
+    return dict(target=target, window=window, interval_seconds=settings.load_sample_interval,
+                **sampler.metadata(pool, generation), **result)
+
 
 @router.get("/{queryid}")
 async def get_query_detail(
