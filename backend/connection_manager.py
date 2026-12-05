@@ -14,9 +14,29 @@ from typing import Optional, Dict, Any, Tuple
 from urllib.parse import urlparse, parse_qs
 
 
+from config import Settings, settings
+
+
 logger = logging.getLogger(__name__)
 
 LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
+
+
+def pool_options(settings: Settings) -> Dict[str, Any]:
+    """Connection pool limits and startup options for the configured pooler."""
+    options = {
+        "min_size": settings.db_pool_min_size,
+        "max_size": settings.db_pool_max_size,
+        "max_inactive_connection_lifetime": settings.db_pool_max_idle_seconds,
+        "timeout": 15,
+        "command_timeout": 60,
+        "server_settings": {"application_name": "optischema_slim"},
+    }
+    if settings.db_pooler == "transaction":
+        options["statement_cache_size"] = 0
+    else:
+        options["server_settings"]["search_path"] = "public"
+    return options
 
 
 def with_database(connection_string: str, database: str) -> str:
@@ -33,6 +53,10 @@ NAME_MISMATCH_CODES = {62, 64}
 
 def describe_connection_error(error: BaseException, connection_string: str) -> str:
     """A plain message for a failed connection, naming the setting to check."""
+    if (isinstance(error, (asyncpg.InvalidSQLStatementNameError, asyncpg.DuplicatePreparedStatementError))
+            or "unsupported startup parameter" in str(error).lower()):
+        return ("The connection pooler rejected a prepared statement or startup parameter. "
+                "Set DB_POOLER=transaction and restart OptiSchema when using PgBouncer or RDS Proxy.")
     try:
         url = urlparse(connection_string)
         params = parse_qs(url.query)
@@ -183,14 +207,7 @@ class ConnectionManager:
             pool = await asyncpg.create_pool(
                 connection_string,
                 init=verify_pool_member,
-                min_size=2,
-                max_size=10,
-                timeout=15,
-                command_timeout=60,
-                server_settings={
-                    'application_name': 'optischema_slim',
-                    'search_path': 'public'
-                }
+                **pool_options(settings)
             )
             
             # Test connection and extensions
@@ -276,6 +293,21 @@ class ConnectionManager:
 
     def current_pool(self) -> Optional[Pool]:
         return self._pool
+
+    def pool_usage(self) -> Optional[Dict[str, Any]]:
+        """Snapshot of the active client pool using asyncpg's public APIs."""
+        pool = self._pool
+        if pool is None:
+            return None
+        size, idle = pool.get_size(), pool.get_idle_size()
+        return {
+            "min_size": pool.get_min_size(),
+            "max_size": pool.get_max_size(),
+            "size": size,
+            "in_use": size - idle,
+            "idle": idle,
+            "pooler": settings.db_pooler,
+        }
 
     async def get_connection(self) -> Optional[Connection]:
         """Get a connection from the pool."""

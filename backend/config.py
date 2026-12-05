@@ -4,10 +4,10 @@ Handles environment variables and application settings.
 """
 
 import os
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic_settings import BaseSettings
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 
 
 class Settings(BaseSettings):
@@ -25,6 +25,18 @@ class Settings(BaseSettings):
     outcome_demo: bool = False
     database_url: Optional[str] = Field(default=None, env="DATABASE_URL")
     
+    # Field names map case-insensitively to DB_POOL_* environment variables.
+    db_pool_min_size: int = Field(default=1, ge=0)
+    db_pool_max_size: int = Field(default=4, ge=1, le=20)
+    db_pool_max_idle_seconds: float = Field(default=300, ge=0, allow_inf_nan=False)
+    db_pooler: Literal["none", "transaction"] = "none"
+
+    @model_validator(mode="after")
+    def validate_pool_sizes(self):
+        if self.db_pool_min_size > self.db_pool_max_size:
+            raise ValueError("DB_POOL_MIN_SIZE must be less than or equal to DB_POOL_MAX_SIZE")
+        return self
+
     # Environment Configuration
     environment: str = Field(default="development", env="ENVIRONMENT")
     debug: bool = Field(default=True, env="DEBUG")
