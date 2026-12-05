@@ -143,8 +143,8 @@ M5 and M6 could swap with M4 if feedback says the at-a-glance view matters more 
 
 ## Open questions
 
-1. Is 1-second sampling of `pg_stat_activity` cheap enough on a busy server with hundreds of connections? Measure before committing to M5.
-2. How long should load history be kept in SQLite, and at what resolution?
+1. ~~Is 1-second sampling of `pg_stat_activity` cheap enough on a busy server with hundreds of connections?~~ Measured for v0.4.0-rc1 on PostgreSQL 18.7 with 309 backends (50 active): the sampler query takes 0.27 ms on the server and 1.2 ms median round trip (p95 1.8 ms). v0.4.0-rc1 samples every 10 seconds by default (`LOAD_SAMPLE_INTERVAL`); 1 second would also be cheap.
+2. How long should load history be kept in SQLite, and at what resolution? v0.4.0-rc1 keeps raw 10-second samples for 7 days; revisit if users want longer windows.
 3. Should the at-a-glance page become the default landing screen for SREs, with the Monitor for developers?
 4. Is a write role for cancel/terminate acceptable to users at all, or should it stay copy-only?
 
