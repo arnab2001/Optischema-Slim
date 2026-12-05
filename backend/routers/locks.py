@@ -22,8 +22,10 @@ WITH activity AS MATERIALIZED (
 ), snapshot AS (
     SELECT a.*,
            extract(epoch FROM server_now - xact_start)::double precision AS transaction_age_seconds,
+           -- pg_locks.waitstart (PostgreSQL 14+) is when the lock wait began; state_change
+           -- is when the query started, which overstates waits after long work.
            CASE WHEN wait_event_type = 'Lock'
-                THEN extract(epoch FROM server_now - state_change)::double precision END AS waiting_seconds,
+                THEN extract(epoch FROM server_now - COALESCE(l.waitstart, state_change))::double precision END AS waiting_seconds,
            extract(epoch FROM server_now - query_start)::double precision AS query_age_seconds,
            l.locktype, l.mode, l.relation, l.transactionid, l.virtualxid
     FROM involved a
@@ -31,7 +33,7 @@ WITH activity AS MATERIALIZED (
         SELECT locktype, mode,
                CASE WHEN a.datname = current_database() THEN relation::regclass::text
                     ELSE relation::text END AS relation,
-               transactionid::text, virtualxid
+               transactionid::text, virtualxid, {waitstart} AS waitstart
         FROM pg_locks
         WHERE NOT granted AND pid = a.pid
         ORDER BY locktype, mode, relation, transactionid, virtualxid
@@ -45,6 +47,12 @@ ORDER BY s.pid
 """
 
 
+def snapshot_sql(server_version_num) -> str:
+    """pg_locks.waitstart exists from PostgreSQL 14; older servers fall back to state_change."""
+    has_waitstart = int(server_version_num) >= 140000
+    return SNAPSHOT_SQL.replace("{waitstart}", "waitstart" if has_waitstart else "NULL::timestamptz")
+
+
 @router.get("/tree")
 async def get_lock_tree():
     pool = await connection_manager.get_pool()
@@ -52,7 +60,7 @@ async def get_lock_tree():
     if pool is None:
         raise HTTPException(409, "Connect to a database to view its lock tree.")
     async with pool.acquire() as connection:
-        rows = await connection.fetch(SNAPSHOT_SQL)
+        rows = await connection.fetch(snapshot_sql(await connection.fetchval("SHOW server_version_num")))
     if generation != connection_manager.generation:
         raise HTTPException(409, "The connected database changed. Refresh to view its lock tree.")
     sessions = [{k: v for k, v in dict(row).items() if k != "reads_all_sessions"}

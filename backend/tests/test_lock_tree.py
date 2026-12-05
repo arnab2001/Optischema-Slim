@@ -89,7 +89,11 @@ class Pool:
     async def acquire(self):
         yield self
 
+    async def fetchval(self, query):
+        return "180007"
+
     async def fetch(self, query):
+        self.queries = getattr(self, "queries", []) + [query]
         self.calls += 1
         if self.swap:
             connection_manager.generation += 1
@@ -146,3 +150,11 @@ def test_blocker_missing_from_snapshot_becomes_placeholder_root():
     assert roots[999]["unknown"] is True and [c["pid"] for c in roots[999]["children"]] == [20]
     assert roots[0]["state"] == "prepared transaction" and [c["pid"] for c in roots[0]["children"]] == [21]
     assert tree["summary"]["blocked_sessions"] == 2
+
+
+def test_wait_start_uses_pg_locks_waitstart_from_postgres_14():
+    from routers.locks import snapshot_sql
+    assert "waitstart AS waitstart" in snapshot_sql("140000")
+    assert "COALESCE(l.waitstart, state_change)" in snapshot_sql("140000")
+    old = snapshot_sql("130012")
+    assert "NULL::timestamptz AS waitstart" in old and "{waitstart}" not in old
