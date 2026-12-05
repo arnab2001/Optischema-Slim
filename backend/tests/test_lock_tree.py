@@ -268,3 +268,27 @@ def test_graph_rootless_cycle_and_disconnected_sessions():
     assert not any(n["root"] for n in graph["nodes"])
     assert {n["pid"]: n["blocked_total"] for n in graph["nodes"]} == {1: 2, 2: 2, 3: 0}
     assert graph["truncated"] == 0
+
+
+def test_graph_keeps_arrows_into_a_cycle():
+    graph = build_lock_tree([session(1), session(2, [1, 3]), session(3, [1, 2])])["graph"]
+    pairs = {(e["from"], e["to"]) for e in graph["edges"]}
+    assert {(1, 2), (1, 3), (2, 3), (3, 2)} <= pairs
+    assert {n["pid"]: n["blocked_total"] for n in graph["nodes"]}[1] == 2
+
+
+def test_graph_marks_masked_sessions_hidden():
+    graph = build_lock_tree([session(1, query="<insufficient privilege>"), session(2, [1])])["graph"]
+    nodes = {n["pid"]: n for n in graph["nodes"]}
+    assert nodes[1]["unknown"] and not nodes[2]["unknown"]
+
+
+def test_graph_full_queue_counts_are_fast():
+    import time
+    sessions = [session(1)] + [session(p, list(range(1, p))) for p in range(2, 1201)]
+    start = time.perf_counter()
+    graph = build_lock_tree(sessions)["graph"]
+    assert time.perf_counter() - start < 5
+    totals = {n["pid"]: n["blocked_total"] for n in graph["nodes"]}
+    assert totals[1] == 1199 and totals[2] == 1198
+    assert graph["truncated"] == 800

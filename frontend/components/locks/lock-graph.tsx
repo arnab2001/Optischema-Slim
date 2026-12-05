@@ -3,6 +3,8 @@ import type { LockGraphData, LockGraphNode } from "@/hooks/useLockTree";
 import { copyCommand } from "@/lib/lock-commands";
 import { layoutLockGraph, NODE_HEIGHT, NODE_WIDTH } from "./lock-graph-layout";
 
+const RETURN_DROP = 40;
+
 function seconds(value: number | null) {
   return value == null ? "—" : `${Math.max(0, value).toFixed(1)}s`;
 }
@@ -48,7 +50,12 @@ function NodeDetails({ node }: { node: LockGraphNode }) {
 }
 
 export function LockGraph({ graph }: { graph: LockGraphData }) {
-  const layout = useMemo(() => layoutLockGraph(graph), [graph]);
+  const layout = useMemo(() => {
+    const base = layoutLockGraph(graph);
+    const hasBack = graph.edges.some(e => (base.positions.get(e.to)?.x ?? 0) < (base.positions.get(e.from)?.x ?? 0));
+    const hasSameColumn = graph.edges.some(e => base.positions.get(e.to)?.x === base.positions.get(e.from)?.x);
+    return {...base, height: base.height + (hasBack ? RETURN_DROP : 0), width: base.width + (hasSameColumn ? RETURN_DROP : 0)};
+  }, [graph]);
   const [zoom, setZoom] = useState(1);
   const [selectedPid, setSelectedPid] = useState<number | null>(null);
   const viewport = useRef<HTMLDivElement>(null);
@@ -64,7 +71,9 @@ export function LockGraph({ graph }: { graph: LockGraphData }) {
   }, []);
   const fit = () => {
     if (!viewport.current) return;
-    setZoom(Math.min(1, (viewport.current.clientWidth - 2) / layout.width, (viewport.current.clientHeight - 2) / layout.height));
+    // The viewport's height follows the scaled canvas, so fit to its maximum instead.
+    const available = Math.min(640, window.innerHeight * 0.7) - 2;
+    setZoom(Math.max(0.1, Math.min(1, (viewport.current.clientWidth - 2) / layout.width, available / layout.height)));
     viewport.current.scrollTo(0, 0);
   };
   return <section className="wb-surface min-w-0 max-w-full overflow-hidden" aria-label="Lock wait graph">
@@ -96,11 +105,22 @@ export function LockGraph({ graph }: { graph: LockGraphData }) {
                 const x1 = from.x + NODE_WIDTH, y1 = from.y + NODE_HEIGHT / 2;
                 const x2 = to.x, y2 = to.y + NODE_HEIGHT / 2;
                 const bend = Math.max(48, Math.abs(x2 - x1) / 2);
+                // A cycle's return edge runs right to left: loop it under both cards so it
+                // stays inside the canvas.
+                const back = x2 < x1;
+                const bx1 = from.x + NODE_WIDTH / 2, by1 = from.y + NODE_HEIGHT;
+                const bx2 = to.x + NODE_WIDTH / 2, by2 = to.y + NODE_HEIGHT;
+                const sameColumn = to.x === from.x;
+                const d = sameColumn
+                  ? `M ${x1} ${y1} C ${x1 + RETURN_DROP} ${y1}, ${x1 + RETURN_DROP} ${y2}, ${x1 + 2} ${y2}`
+                  : back
+                  ? `M ${bx1} ${by1} C ${bx1} ${Math.max(by1, by2) + RETURN_DROP}, ${bx2} ${Math.max(by1, by2) + RETURN_DROP}, ${bx2} ${by2 + 2}`
+                  : `M ${x1} ${y1} C ${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}`;
                 const incident = selected && (edge.from === selected.pid || edge.to === selected.pid);
                 const tone = edge.in_cycle ? "cycle" : incident ? "selected" : "normal";
                 return <g key={`${edge.from}-${edge.to}`} opacity={selected && !incident ? 0.15 : 1}>
                   <title>{`pid ${edge.from} blocks pid ${edge.to}: ${edge.mode || edge.locktype || "lock"} on ${edge.target || "lock"}`}</title>
-                  <path d={`M ${x1} ${y1} C ${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}`}
+                  <path d={d}
                     fill="none" stroke={tone === "cycle" ? "var(--wb-negative)" : tone === "selected" ? "var(--wb-accent-text)" : "var(--wb-muted)"}
                     strokeWidth={incident ? 2.5 : 1.25} markerEnd={`url(#${id}-${tone})`} />
 
@@ -156,7 +176,7 @@ export function LockGraph({ graph }: { graph: LockGraphData }) {
       </ul>
       <p>Arrows point from the blocking session to the session waiting on it.</p>
       {!!graph.implied_edges && <p>Queued waiters show one arrow to the session just ahead; {graph.implied_edges} indirect waits are not drawn.</p>}
-      {graph.truncated > 0 && <p role="status">{graph.truncated} more sessions not drawn; see Details.</p>}
+      {graph.truncated > 0 && <p role="status">{graph.truncated} more waiting sessions are not drawn. Blocking counts include them; their details are not in this snapshot.</p>}
     </footer>
   </section>;
 }

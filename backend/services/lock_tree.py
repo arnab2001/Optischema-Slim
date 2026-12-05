@@ -62,6 +62,40 @@ def _reachable(children, starts):
     return seen
 
 
+def _blocked_totals(involved, children, cycle_by_pid):
+    """Sessions transitively waiting on each pid, from one pass over the SCC condensation.
+
+    Cycle members share a component, so each counts its partners as waiting on it, as a
+    plain reachability walk would. Bitmasks keep a thousand-deep queue fast.
+    """
+    component = {pid: id(cycle_by_pid[pid]) if pid in cycle_by_pid else pid for pid in involved}
+    bit = {pid: 1 << i for i, pid in enumerate(involved)}
+    members, kids = {}, {}
+    for pid in involved:
+        c = component[pid]
+        members[c] = members.get(c, 0) | bit[pid]
+        kids.setdefault(c, set()).update(component[k] for k in children[pid]
+                                         if k in component and component[k] != c)
+    indegree = {c: 0 for c in members}
+    for c in kids:
+        for k in kids[c]:
+            indegree[k] += 1
+    order = [c for c, n in indegree.items() if n == 0]
+    for c in order:
+        for k in kids[c]:
+            indegree[k] -= 1
+            if indegree[k] == 0:
+                order.append(k)
+    below = {}
+    for c in reversed(order):
+        mask = 0
+        for k in kids[c]:
+            mask |= members[k] | below[k]
+        below[c] = mask
+    return {pid: bin(below[component[pid]] | members[component[pid]]).count("1") - 1
+            for pid in involved}
+
+
 def _build_graph(sessions, children, root_pids, cycle_by_pid):
     involved = {p for p, s in sessions.items() if children[p] or s["blocked_by"]}
     # Seed every root before visiting any descendants, including isolated cycles.
@@ -80,16 +114,20 @@ def _build_graph(sessions, children, root_pids, cycle_by_pid):
         "backend_type", "query", "transaction_age_seconds", "waiting_seconds",
         "locktype", "mode", "relation", "transactionid", "virtualxid",
     )
+    blocked_total = _blocked_totals(involved, children, cycle_by_pid)
     nodes = []
     for pid in kept:
         session = sessions[pid]
+        # A session of another role is in the snapshot, but without pg_read_all_stats
+        # its details are masked; draw it like a blocker this role cannot see.
+        masked = session.get("query") == "<insufficient privilege>"
         nodes.append(dict(
             {field: session.get(field) for field in fields},
-            unknown=bool(session.get("unknown")),
+            unknown=bool(session.get("unknown")) or masked,
             root=bool(children[pid]) and not session["blocked_by"],
             in_cycle=pid in cycle_by_pid,
             blocks=len(children[pid]),
-            blocked_total=len(_reachable(children, [pid])) - 1,
+            blocked_total=blocked_total[pid],
         ))
     retained = set(kept)
     # In a lock queue every waiter is blocked by everyone ahead of it, which would draw
@@ -107,9 +145,13 @@ def _build_graph(sessions, children, root_pids, cycle_by_pid):
                   or (f"virtual transaction {session['virtualxid']}" if session.get("virtualxid") else None)
                   or session.get("locktype"))
         blockers = [b for b in dict.fromkeys(session["blocked_by"]) if b in retained]
+        # Only blockers outside the waiter's own cycle may imply an arrow: inside a
+        # cycle each member "covers" the other, which would hide the arrow into it.
+        own_cycle = cycle_by_pid.get(waiter)
         covered = 0
         for blocker in blockers:
-            covered |= masks[blocker]
+            if own_cycle is None or cycle_by_pid.get(blocker) is not own_cycle:
+                covered |= masks[blocker]
         direct = [b for b in blockers if b in cycle_by_pid or not covered >> index[b] & 1]
         if not direct:
             direct = blockers
