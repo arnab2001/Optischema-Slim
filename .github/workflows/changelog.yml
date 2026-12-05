@@ -28,8 +28,9 @@ jobs:
           fi
           # The added lines must land in the Unreleased section.
           unreleased=$(awk '/^## \[Unreleased\]/{on=1; next} /^## \[/{on=0} on' CHANGELOG.md)
-          added=$(git diff -U0 "$BASE"...HEAD -- CHANGELOG.md | grep '^+[^+]' | sed 's/^+//' | grep -v '^\s*$' || true)
-          if [ -z "$added" ]; then echo "::error file=CHANGELOG.md::CHANGELOG.md changed but no entry was added."; exit 1; fi
+          # Entries are list items ("- ..."); headings alone do not count.
+          added=$(git diff -U0 "$BASE"...HEAD -- CHANGELOG.md | grep '^+- ' | sed 's/^+//' || true)
+          if [ -z "$added" ]; then echo "::error file=CHANGELOG.md::Add a list item (- ...) under ## [Unreleased] in CHANGELOG.md."; exit 1; fi
           while IFS= read -r line; do
             if printf '%s\n' "$unreleased" | grep -qxF -- "$line"; then echo "Entry found under Unreleased: $line"; exit 0; fi
           done <<< "$added"
