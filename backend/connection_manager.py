@@ -52,15 +52,25 @@ class ConnectionManager:
         self._pg_version: Optional[int] = None  # Cached PostgreSQL version number
         # Set when a "postgres" connection was moved to the database where the workload runs.
         self.redirected_from: Optional[Dict[str, Any]] = None
+        # Moves on with every successful connect, switch or disconnect. A background
+        # retry passes the value it started from, so it never replaces a newer choice.
+        self.generation = 0
 
-    async def connect(self, connection_string: str, prefer_workload: bool = False) -> Tuple[bool, Optional[str]]:
+    async def connect(self, connection_string: str, prefer_workload: bool = False,
+                      only_if_generation: Optional[int] = None) -> Tuple[bool, Optional[str]]:
         """Connect; with prefer_workload, a connection to the default "postgres" database moves
-        to the database where this server's statement time is, all under one lock."""
+        to the database where this server's statement time is, all under one lock.
+        With only_if_generation, do nothing and return (False, None) if the connection
+        changed since that generation."""
         async with self._lock:
+            if only_if_generation is not None and only_if_generation != self.generation:
+                return False, None
             self.redirected_from = None
             ok, error = await self._connect(connection_string)
-            if ok and prefer_workload:
-                await self._move_to_workload_database()
+            if ok:
+                self.generation += 1
+                if prefer_workload:
+                    await self._move_to_workload_database()
             return ok, error
 
     async def switch_database(self, database: str) -> Tuple[bool, Optional[str]]:
@@ -70,6 +80,7 @@ class ConnectionManager:
                 return False, "Connect a database first."
             ok, error = await self._connect(with_database(self._config["connection_string"], database))
             if ok:
+                self.generation += 1
                 self.redirected_from = None
             return ok, error
 
@@ -247,6 +258,7 @@ class ConnectionManager:
             self._config = None
             self._pg_version = None
             self.redirected_from = None
+            self.generation += 1
         logger.info("Disconnected from database")
 
     def get_pg_version(self) -> Optional[int]:

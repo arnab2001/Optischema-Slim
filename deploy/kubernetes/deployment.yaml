@@ -42,15 +42,17 @@ spec:
             allowPrivilegeEscalation: false
             capabilities:
               drop: ["ALL"]
+          # Both probes check only the process. /api/health/check queries the database
+          # and can wait on a stalled connection; that should not restart the pod.
           readinessProbe:
             httpGet:
-              path: /api/health/check
+              path: /api/health/live
               port: http
             periodSeconds: 5
             failureThreshold: 3
           livenessProbe:
             httpGet:
-              path: /api/health/check
+              path: /api/health/live
               port: http
             initialDelaySeconds: 20
             periodSeconds: 20

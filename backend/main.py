@@ -51,7 +51,11 @@ async def connect_configured_database(url, connect=None, sleep=asyncio.sleep, ma
     An always-on instance (for example a Kubernetes pod) can start before its
     database is reachable. Without retries it would stay disconnected until restarted.
     """
-    connect = connect or connection_manager.connect
+    generation = connection_manager.generation
+    if connect is None:
+        # Stop as soon as someone connects, switches or disconnects in the meantime.
+        async def connect(url):
+            return await connection_manager.connect(url, only_if_generation=generation)
     delay = 1
     if wait_first:
         await sleep(delay)
@@ -60,6 +64,9 @@ async def connect_configured_database(url, connect=None, sleep=asyncio.sleep, ma
         success, error = await connect(url)
         if success:
             logger.info("Connected to the configured database")
+            return
+        if connection_manager.generation != generation:
+            logger.info("The connection changed, so the configured database is no longer retried")
             return
         logger.error(f"Could not connect to the configured database: {error} Retrying in {delay}s.")
         await sleep(delay)
@@ -178,6 +185,13 @@ async def api_info():
         "docs": "/docs",
         "health": "/api/health/check"
     }
+
+
+@app.get("/api/health/live")
+async def health_live():
+    """Process liveness for probes. Never touches the database, so a stalled database
+    connection does not get a working process restarted."""
+    return {"status": "alive"}
 
 
 @app.get("/api/health/check", response_model=HealthCheck)
