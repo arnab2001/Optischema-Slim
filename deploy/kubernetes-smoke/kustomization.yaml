@@ -1,0 +1,27 @@
+# Smoke-test overlay: the base manifests plus a disposable PostgreSQL, a generated
+# Secret, a locally built image and a 2-second polling interval.
+# Used by deploy/kubernetes-smoke/smoke-test.sh. Not for real installs.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: optischema
+resources:
+  - ../kubernetes
+  - postgres.yaml
+images:
+  - name: ghcr.io/arnab2001/optischema-slim
+    newName: optischema-slim
+    newTag: smoke
+secretGenerator:
+  - name: optischema-database
+    literals:
+      - url=postgresql://postgres:smoke-test-only@smoke-postgres:5432/smoke_app
+generatorOptions:
+  disableNameSuffixHash: true
+patches:
+  - target:
+      kind: Deployment
+      name: optischema
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/env/2/value
+        value: "2"
