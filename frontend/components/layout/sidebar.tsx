@@ -4,6 +4,7 @@ import { useAppStore } from "@/store/appStore";
 import { useConnectionStore } from "@/store/connectionStore";
 import {
     Activity,
+    Lock,
     GitCompareArrows,
     Stethoscope,
     Settings,
@@ -44,6 +45,7 @@ export const navGroups: { label: string; items: NavItem[] }[] = [
         label: "Investigate",
         items: [
             { href: "/dashboard", label: "Monitor", icon: Activity, hint: "G M" },
+            { href: "/locks", label: "Locks", icon: Lock, hint: "G L" },
             { href: "/tracked-queries", label: "Tracked queries", icon: GitCompareArrows, hint: "G T" },
         ],
     },

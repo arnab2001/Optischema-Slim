@@ -167,8 +167,9 @@ async def reject_cross_site_writes(request, call_next):
 from routers import metrics, analysis, connection, settings as settings_router, health, ai_analysis, cart
 
 # Include routers
-from routers import tracking
+from routers import tracking, locks
 app.include_router(tracking.router)
+app.include_router(locks.router)
 app.include_router(metrics.router)
 app.include_router(analysis.router)
 app.include_router(connection.router, prefix="/api/connection", tags=["connection"])

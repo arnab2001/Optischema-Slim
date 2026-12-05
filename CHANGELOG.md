@@ -6,6 +6,10 @@ Every pull request adds its entry under **Unreleased**. A release moves those en
 
 ## [Unreleased]
 
+### Added
+
+- A read-only lock tree showing root blockers, nested waiting sessions, lock details, wait durations and deadlock cycles. The Monitor links to it when sessions are blocked; cancel and terminate commands can be copied but are never run by OptiSchema. ([#65](https://github.com/arnab2001/Optischema-Slim/issues/65))
+
 ## [0.4.0-rc1] - 2026-12-05
 
 Pre-release. See database load at a glance, hold fewer connections, work through PgBouncer and RDS Proxy, and build from locked dependencies.
