@@ -7,8 +7,8 @@ const SETUP_GUIDE = `${REPO}/blob/main/docs/setup.md`;
 const CONNECT_GUIDE = `${REPO}/blob/main/docs/connect-database.md`;
 const FEEDBACK = `${REPO}/issues/new?template=feedback.yml`;
 
-const DEMO_COMMAND = "docker build -t optischema-slim .\nOPTISCHEMA_IMAGE=optischema-slim \\\n  docker compose -f docker-compose.outcome.yml up -d";
-const RUN_COMMAND = "docker build -t optischema-slim .\ndocker run --rm -p 127.0.0.1:8080:8080 \\\n  -v optischema-history:/app/data optischema-slim";
+const DEMO_COMMAND = "OPTISCHEMA_IMAGE=ghcr.io/arnab2001/optischema-slim:latest \\\n  docker compose -f docker-compose.outcome.yml up -d";
+const RUN_COMMAND = "docker run --rm -p 127.0.0.1:8080:8080 \\\n  -v optischema-history:/app/data \\\n  ghcr.io/arnab2001/optischema-slim:latest";
 
 /** Output of `./demo/query-outcome.sh --check` on December 4, 2026 (PostgreSQL 18.7, Apple Silicon). */
 const DEMO_RESULTS = [
@@ -151,7 +151,7 @@ export default function LandingPage() {
         <section id="quickstart" aria-labelledby="quickstart-title" className="border-t wb-rule bg-[var(--wb-surface)]">
           <div className="mx-auto max-w-[1080px] px-5 py-16">
             <h2 id="quickstart-title" className="landing-h2">Quickstart</h2>
-            <p className="landing-lede">Clone the repository, then pick a path. Docker is the only requirement for both.</p>
+            <p className="landing-lede">Docker is the only requirement. The seeded comparison runs from a clone of the repository; your own database needs only the published image.</p>
             <div className="mt-10 grid gap-8 lg:grid-cols-2">
               <QuickstartPath
                 title="See a finished comparison"

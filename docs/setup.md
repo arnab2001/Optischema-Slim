@@ -16,8 +16,7 @@ AI analysis is optional everywhere. Query tracking, reports and exports work wit
 From a checkout of this repository:
 
 ```sh
-docker build -t optischema-slim .
-OPTISCHEMA_IMAGE=optischema-slim docker compose -f docker-compose.outcome.yml up -d
+OPTISCHEMA_IMAGE=ghcr.io/arnab2001/optischema-slim:latest docker compose -f docker-compose.outcome.yml up -d
 ```
 
 Open `http://127.0.0.1:8452`. A seed service creates a workload, tracks a query, adds an index and collects both comparison windows. It takes about a minute. Choose **Open seeded comparison** when it appears.
@@ -27,7 +26,7 @@ You should see an **Improvement** verdict for the `add_index` fixture, with call
 To start again with fresh evidence:
 
 ```sh
-OPTISCHEMA_IMAGE=optischema-slim docker compose -f docker-compose.outcome.yml down -v
+OPTISCHEMA_IMAGE=ghcr.io/arnab2001/optischema-slim:latest docker compose -f docker-compose.outcome.yml down -v
 ```
 
 `down -v` deletes the demo's two volumes and their history.
@@ -35,8 +34,7 @@ OPTISCHEMA_IMAGE=optischema-slim docker compose -f docker-compose.outcome.yml do
 ## Run the image
 
 ```sh
-docker build -t optischema-slim .
-docker run --rm -p 127.0.0.1:8080:8080 -v optischema-history:/app/data optischema-slim
+docker run --rm -p 127.0.0.1:8080:8080 -v optischema-history:/app/data ghcr.io/arnab2001/optischema-slim:latest
 ```
 
 Open `http://127.0.0.1:8080` and connect a database. The `optischema-history` volume keeps tracked queries and samples when the container stops. Port 8080 is bound to loopback because the UI has no login.
@@ -49,10 +47,22 @@ To skip the connection screen and stop the UI from changing the connection, pass
 
 ```sh
 docker run --rm -p 127.0.0.1:8080:8080 -v optischema-history:/app/data \
-  -e DATABASE_URL="$DATABASE_URL" -e OBSERVATION_ONLY=true optischema-slim
+  -e DATABASE_URL="$DATABASE_URL" -e OBSERVATION_ONLY=true ghcr.io/arnab2001/optischema-slim:latest
 ```
 
 In observation-only mode the connection string stays in process memory and is not saved.
+
+### Image tags
+
+Each release publishes `ghcr.io/arnab2001/optischema-slim` for amd64 and arm64:
+
+| Tag | Points to |
+|---|---|
+| `latest` | The newest stable release |
+| `0.3.0`, for example | That release. Pin a version for an always-on install. |
+| `0.3.0-rc1`, for example | A release candidate. Never tagged `latest`. |
+
+To build the image from a checkout instead, run `docker build -t optischema-slim .` and use `optischema-slim` wherever these guides show the `ghcr.io` image.
 
 ## Seeded demo without Docker
 
@@ -136,7 +146,7 @@ Collected statistics, tracked-query history and reports stay in the SQLite file 
 
 ## Upgrade
 
-Pull or rebuild the image and start it with the same volume. History created by an older version stays readable. Queries tracked before v0.2.0 need to be tracked again, because older history did not record which server they came from.
+Pull the new image (`docker pull ghcr.io/arnab2001/optischema-slim:latest`), or rebuild it, and start it with the same volume. History created by an older version stays readable. Queries tracked before v0.2.0 need to be tracked again, because older history did not record which server they came from.
 
 ## Remove OptiSchema and its data
 

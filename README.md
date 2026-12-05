@@ -15,11 +15,10 @@ OptiSchema Slim is a self-hosted PostgreSQL workbench. Pick a costly query, ship
 
 ## Quickstart
 
-See a finished report with only Docker:
+See a finished report with only Docker, from a checkout of this repository:
 
 ```sh
-docker build -t optischema-slim .
-OPTISCHEMA_IMAGE=optischema-slim docker compose -f docker-compose.outcome.yml up -d
+OPTISCHEMA_IMAGE=ghcr.io/arnab2001/optischema-slim:latest docker compose -f docker-compose.outcome.yml up -d
 ```
 
 Open `http://127.0.0.1:8452` and choose **Open seeded comparison** after about a minute.
@@ -27,7 +26,7 @@ Open `http://127.0.0.1:8452` and choose **Open seeded comparison** after about a
 Run it against your own database:
 
 ```sh
-docker run --rm -p 127.0.0.1:8080:8080 -v optischema-history:/app/data optischema-slim
+docker run --rm -p 127.0.0.1:8080:8080 -v optischema-history:/app/data ghcr.io/arnab2001/optischema-slim:latest
 ```
 
 Open `http://127.0.0.1:8080` and connect.
@@ -41,7 +40,7 @@ Open `http://127.0.0.1:8080` and connect.
 ## Requirements
 
 - PostgreSQL 14 or later with `pg_stat_statements` for tracking outcomes. The Monitor works on PostgreSQL 12 and later.
-- Docker, or Python 3.11 and Node.js 20 for local development.
+- Docker (images for amd64 and arm64), or Python 3.11 and Node.js 20 for local development.
 
 ## Feedback
 

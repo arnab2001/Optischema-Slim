@@ -1,5 +1,5 @@
 # --- Stage 1: Build Frontend (Vite) ---
-FROM node:20-alpine AS frontend-builder
+FROM --platform=$BUILDPLATFORM node:20-alpine AS frontend-builder
 WORKDIR /app
 
 # Keep memory available for the Vite build.
