@@ -103,6 +103,7 @@ async def get_status():
     
     return {
         "connected": is_healthy,
+        "pool": connection_manager.pool_usage() if is_healthy else None,
         "observation_only": settings.observation_only,
         "outcome_demo": settings.outcome_demo,
         "current_config": {k: config[k] for k in ("host", "port", "database", "username", "ssl") if k in config} if config and is_healthy else None,

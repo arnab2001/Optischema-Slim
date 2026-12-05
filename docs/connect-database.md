@@ -218,3 +218,13 @@ These are the messages OptiSchema shows when a connection fails.
 If the checklist says **Statement statistics** is missing after you created the extension, confirm the library is loaded with `SHOW shared_preload_libraries;` and that you created the extension in the database you connected to.
 
 Still stuck? [Open an issue](https://github.com/arnab2001/Optischema-Slim/issues/new/choose) with the message, where OptiSchema runs and where the database runs. Leave out passwords and host names you cannot share.
+
+## Through PgBouncer or RDS Proxy
+
+Set `DB_POOLER=transaction` in the backend environment and restart OptiSchema. Point the connection URL at the pooler endpoint and port. This disables asyncpg's prepared statement cache and sends only `application_name` as a server startup setting, avoiding PgBouncer's rejection of `search_path`.
+
+OptiSchema defaults to a pool of 1–4 connections per backend process. Set `DB_POOL_MIN_SIZE`, `DB_POOL_MAX_SIZE` (at most 20), and `DB_POOL_MAX_IDLE_SECONDS` to adjust it. The sidebar shows the current client connection count, maximum and pooler mode; these are connections to the proxy, not its server-side pool size.
+
+Transaction mode uses the server's search path. The PostgreSQL default, `"$user", public`, resolves the backend's unqualified `pg_stat_statements`, `pg_stat_statements_info` and HypoPG functions when those extensions are installed in `public`; PostgreSQL catalogs remain available through the implicit `pg_catalog` path. If the monitoring role has a custom search path, ensure it includes `public`. A same-named object in the role's own schema takes precedence over `public`.
+
+If a connection reports a missing or duplicate prepared statement, or an unsupported startup parameter, check that `DB_POOLER=transaction` is set on the backend process.
