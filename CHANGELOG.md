@@ -11,6 +11,7 @@ Every pull request adds its entry under **Unreleased**. A release moves those en
 - This changelog, backfilled for v0.2.0 and v0.3.0.
 - A CI check that fails a pull request without an entry here, a pull request template, and a `skip-changelog` label for changes with nothing to tell users.
 - Locked dependencies: `backend/requirements.lock` pins every Python package, including transitive ones, by version and hash. The image installs it with `pip install --require-hashes`, base images are pinned by digest, CI fails when a lock is out of date, and Dependabot proposes weekly updates. `make lock` regenerates the locks. ([#36](https://github.com/arnab2001/Optischema-Slim/issues/36))
+- Dependabot groups minor and patch updates, opens each major update on its own, and keeps the Python 3.11 and Node 20 base images on their lines.
 
 ### Changed
 
