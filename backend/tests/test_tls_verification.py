@@ -63,6 +63,18 @@ def test_verify_full_without_root_certificate():
     assert "sslrootcert" in message
 
 
+def test_malformed_url_still_gets_a_message():
+    """urlparse raises on unbalanced IPv6 brackets; that must not escape as a server error."""
+    message = describe_connection_error(OSError("refused"), "postgresql://u:p@[::1:5432/app")
+    assert message.startswith("The OptiSchema server could not reach PostgreSQL")
+
+
+@pytest.mark.asyncio
+async def test_connecting_with_a_malformed_url_returns_an_error():
+    ok, message = await ConnectionManager()._connect("postgresql://u:p@[::1:5432/app")
+    assert ok is False and message
+
+
 def test_other_tls_failures_keep_the_general_message():
     message = describe_connection_error(ssl.SSLError(1, "wrong version number"), DSN)
     assert message.startswith("TLS negotiation failed")

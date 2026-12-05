@@ -33,9 +33,13 @@ NAME_MISMATCH_CODES = {62, 64}
 
 def describe_connection_error(error: BaseException, connection_string: str) -> str:
     """A plain message for a failed connection, naming the setting to check."""
-    url = urlparse(connection_string)
-    params = parse_qs(url.query)
-    host = (params.get("host") or [url.hostname or ""])[-1]
+    try:
+        url = urlparse(connection_string)
+        params = parse_qs(url.query)
+        hostname = url.hostname or ""
+    except ValueError:  # for example unbalanced IPv6 brackets
+        params, hostname = {}, ""
+    host = (params.get("host") or [hostname])[-1]
     rootcert = (params.get("sslrootcert") or [None])[-1]
     if isinstance(error, asyncpg.InvalidPasswordError):
         return "PostgreSQL rejected the credentials. Check the user and password."
@@ -66,7 +70,7 @@ def describe_connection_error(error: BaseException, connection_string: str) -> s
     if isinstance(error, TimeoutError):
         return "The connection timed out. Check the port, firewall and network route from OptiSchema."
     if isinstance(error, OSError):
-        if running_in_container() and (url.hostname or "") in LOOPBACK_HOSTS:
+        if running_in_container() and hostname in LOOPBACK_HOSTS:
             return ("OptiSchema runs in a container, so localhost is the container itself. "
                     "Use host.docker.internal to reach a database on your machine.")
         return "The OptiSchema server could not reach PostgreSQL. Check the host, port and network route."
