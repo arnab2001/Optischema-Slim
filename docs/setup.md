@@ -97,7 +97,7 @@ On an Apple Silicon laptop this takes about a minute. The demo notes in [demo/qu
 ## Local development
 
 ```sh
-make install       # backend virtualenv and frontend packages
+make install       # backend virtualenv and frontend packages, from the lock files
 make dev-backend   # FastAPI on http://localhost:8080
 make dev-frontend  # Vite on http://localhost:5173, proxies /api to :8080
 ```
@@ -113,7 +113,7 @@ Open `http://localhost:5173`. To point the frontend at a backend on another port
 Run the backend tests:
 
 ```sh
-cd backend && ./venv/bin/pip install pytest pytest-asyncio && ./venv/bin/python -m pytest -q tests
+cd backend && ./venv/bin/python -m pytest -q tests
 ```
 
 Check the frontend:
@@ -123,6 +123,17 @@ cd frontend && npx tsc --noEmit -p . && npm run build
 ```
 
 If `npx tsc` reports options that "have been removed", your `node_modules` is not the locked version. Run `npm ci` to restore it.
+
+### Dependencies
+
+Every dependency is locked to an exact version and hash:
+
+| Edit | Then |
+|---|---|
+| `backend/requirements.txt` (the app) or `backend/requirements-dev.txt` (tests and linters) | Run `make lock` (needs [uv](https://docs.astral.sh/uv/)) and commit the updated `backend/requirements.lock` and `backend/requirements-dev.lock`. |
+| `frontend/package.json` | Run `npm install` in `frontend` and commit `package-lock.json`. |
+
+The image and CI install with `pip install --require-hashes` and `npm ci`, so a lock that does not match fails the build. Dependabot opens weekly, grouped update pull requests for Python, npm, GitHub Actions and the Docker base images, which are pinned by digest.
 
 ## What a healthy first connection looks like
 

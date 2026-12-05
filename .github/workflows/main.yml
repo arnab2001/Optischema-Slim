@@ -32,7 +32,7 @@ jobs:
       - name: Install dependencies
         run: |
           cd frontend
-          npm install
+          npm ci --legacy-peer-deps
 
       - name: Build landing page (Vite)
         env:

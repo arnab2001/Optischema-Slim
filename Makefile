@@ -1,7 +1,7 @@
 # OptiSchema Slim Makefile
 # Commands for local development and Docker operations
 
-.PHONY: help dev dev-backend dev-frontend install docker-up docker-down clean logs
+.PHONY: help dev dev-backend dev-frontend install lock docker-up docker-down clean logs
 
 # The pinned backend dependencies build on Python 3.11. Override with PYTHON=/path/to/python3.11.
 PYTHON ?= python3.11
@@ -14,10 +14,14 @@ help: ## Show this help message
 
 install: ## Install dependencies for Backend and Frontend
 	@echo "📦 Installing Backend dependencies..."
-	cd backend && $(PYTHON) -m venv venv && ./venv/bin/pip install -r requirements.txt
+	cd backend && $(PYTHON) -m venv venv && ./venv/bin/pip install --require-hashes --no-deps -r requirements-dev.lock
 	@echo "📦 Installing Frontend dependencies..."
-	cd frontend && npm install
+	cd frontend && npm ci --legacy-peer-deps
 	@echo "✅ Dependencies installed!"
+
+lock: ## Recompile backend/requirements*.lock after editing requirements*.txt (needs uv)
+	cd backend && uv pip compile requirements.txt --universal --python-version 3.11 --generate-hashes --custom-compile-command "make lock" -o requirements.lock -q
+	cd backend && uv pip compile requirements.txt requirements-dev.txt --universal --python-version 3.11 --generate-hashes --custom-compile-command "make lock" -o requirements-dev.lock -q
 
 dev-backend: ## Run Backend locally (FastAPI)
 	@echo "🚀 Starting Backend on http://localhost:8080..."

@@ -9,7 +9,7 @@ on:
       - backend/connection_manager.py
       - backend/routers/connection.py
       - backend/storage.py
-      - backend/requirements.txt
+      - backend/requirements*.lock
       - backend/tests/test_tls_verification.py
       - .github/workflows/tls-verification.yml
   workflow_dispatch:
@@ -27,10 +27,9 @@ jobs:
           python-version: "3.11"
           cache: pip
           cache-dependency-path: |
-            backend/requirements.txt
-            backend/requirements-dev.txt
+            backend/requirements-dev.lock
       - name: Install backend dependencies
-        run: pip install -r backend/requirements.txt -r backend/requirements-dev.txt
+        run: pip install --require-hashes --no-deps -r backend/requirements-dev.lock
       - name: Run the TLS tests against PostgreSQL
         working-directory: backend
         env:
