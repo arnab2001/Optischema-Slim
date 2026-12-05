@@ -61,7 +61,7 @@ A port-forward stops when your laptop sleeps or the pod restarts, and OptiSchema
 
 ## Managed services
 
-Use TLS for any database you reach over a network. Add `sslmode=require` to the connection URL. Amazon RDS host names turn TLS on automatically.
+Use TLS for any database you reach over a network. Add `sslmode=require` to the connection URL to encrypt the connection, or [verify the server certificate](#verify-the-server-certificate) so OptiSchema also checks it is talking to the right server. Amazon RDS host names turn TLS on automatically.
 
 | Service | Enable `pg_stat_statements` | Notes |
 |---|---|---|
@@ -73,6 +73,59 @@ Use TLS for any database you reach over a network. Add `sslmode=require` to the 
 | CloudNativePG | Set any `pg_stat_statements.*` parameter under `spec.postgresql.parameters`, and the operator loads the library. Then `CREATE EXTENSION`. | |
 
 Some managed services do not let customers grant `EXECUTE` on `pg_control_system()`, because a provider account owns the function. If yours refuses, the Monitor and analysis still work, but tracking is unavailable. Please [tell us which service](https://github.com/arnab2001/Optischema-Slim/issues/new/choose) so we can prioritize a fallback.
+
+## Verify the server certificate
+
+`sslmode=require` encrypts the connection but accepts any certificate. To check that the server is the one you meant, use `sslmode=verify-full` and point `sslrootcert` at the certificate authority (CA) that signed the server's certificate:
+
+```text
+postgresql://USER:PASSWORD@HOST:5432/DATABASE?sslmode=verify-full&sslrootcert=/certs/ca.pem
+```
+
+| `sslmode` | Encrypted | Checks who signed the certificate | Checks the host name |
+|---|---|---|---|
+| `require` | Yes | No | No |
+| `verify-ca` | Yes | Yes | No |
+| `verify-full` | Yes | Yes | Yes |
+
+`sslrootcert` is a path on the machine or container where OptiSchema runs. Paste the URL into the connection screen; a saved connection keeps its `sslmode` and `sslrootcert`.
+
+For Amazon RDS and Aurora, download the CA bundle, either the one for your region or the global one:
+
+```sh
+curl -fsSO https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem
+```
+
+### Give the container the CA file
+
+With Docker, mount the directory that holds the file:
+
+```sh
+docker run --rm -p 127.0.0.1:8080:8080 -v optischema-history:/app/data \
+  -v "$PWD/certs:/certs:ro" ghcr.io/arnab2001/optischema-slim:latest
+```
+
+In Kubernetes, store the CA in a Secret and mount it into the OptiSchema pod:
+
+```sh
+kubectl create secret generic optischema-ca -n optischema --from-file=ca.pem=global-bundle.pem
+```
+
+```yaml
+# In the Deployment's pod spec
+volumes:
+  - name: ca
+    secret:
+      secretName: optischema-ca
+containers:
+  - name: optischema
+    volumeMounts:
+      - name: ca
+        mountPath: /certs
+        readOnly: true
+```
+
+Then use `sslrootcert=/certs/ca.pem` in the connection string. For a CloudNativePG cluster, the operator stores its CA in the `CLUSTER-ca` secret under `ca.crt`. Mount that secret and connect to `CLUSTER-rw.NAMESPACE.svc`, a name the server certificate lists.
 
 ## Enable pg_stat_statements
 
@@ -152,6 +205,10 @@ These are the messages OptiSchema shows when a connection fails.
 |---|---|
 | PostgreSQL rejected the credentials. Check the user and password. | The user name and password, and that the password is URL-encoded in a connection URL. |
 | The database does not exist on that server. Check its name. | The database name. List databases with `\l` in `psql`. |
+| The server certificate is not valid for HOST. … | The host in the URL is not a name the certificate lists. Connect with the name the certificate was issued for, for example the RDS endpoint instead of an IP address. Or use `sslmode=verify-ca`, which checks only who signed it. |
+| The server certificate is not signed by a certificate authority in sslrootcert. … | `sslrootcert` points at the wrong CA. For RDS, use the bundle for the instance's region or the global bundle. |
+| The certificate authority file in sslrootcert cannot be read: PATH | The file is not at that path where OptiSchema runs. In a container, check the volume mount. |
+| sslmode=verify-full and verify-ca need sslrootcert set to … | Add `sslrootcert=/path/to/ca.pem` to the URL. |
 | TLS negotiation failed. Check the server certificate and connection TLS settings. | Whether the server requires TLS (`sslmode=require`) or does not support it (`sslmode=disable` for a local test server only). |
 | The OptiSchema server could not resolve that hostname. Check the host and DNS. | The host name, as seen from where OptiSchema runs. A container cannot resolve names that only your machine's VPN resolves. |
 | The connection timed out. Check the port, firewall and network route from OptiSchema. | Security groups, firewall rules, and that the port-forward is still running. |
