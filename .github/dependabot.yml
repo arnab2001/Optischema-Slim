@@ -1,24 +1,40 @@
-# Weekly, grouped dependency updates as pull requests. Each pull request runs the
-# lock check, the backend tests and the image build before it can be merged.
+# Weekly dependency updates as pull requests. Minor and patch updates are grouped
+# per ecosystem; each major update arrives in its own pull request so breaking
+# changes are reviewed one at a time. Each pull request runs the lock check, the
+# backend tests and the image build.
 version: 2
 updates:
   - package-ecosystem: pip
     directory: /backend
     schedule: { interval: weekly }
     groups:
-      python: { patterns: ["*"] }
+      python-minor:
+        update-types: [minor, patch]
     open-pull-requests-limit: 5
   - package-ecosystem: npm
     directory: /frontend
     schedule: { interval: weekly }
     groups:
-      npm: { patterns: ["*"] }
+      npm-minor:
+        update-types: [minor, patch]
     open-pull-requests-limit: 5
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
     groups:
-      actions: { patterns: ["*"] }
+      actions-minor:
+        update-types: [minor, patch]
   - package-ecosystem: docker
     directory: /
     schedule: { interval: weekly }
+    ignore:
+      # The Python lock is compiled for 3.11; moving Python is a deliberate change
+      # that recompiles the lock. Digest and patch updates still arrive.
+      - dependency-name: python
+        update-types:
+          - "version-update:semver-major"
+          - "version-update:semver-minor"
+      # Stay on the Node 20 LTS line.
+      - dependency-name: node
+        update-types:
+          - "version-update:semver-major"
