@@ -13,12 +13,14 @@ Every pull request adds its entry under **Unreleased**. A release moves those en
 
 ### Changed
 
-- One logo everywhere: the query-plan mark from the app now appears in the landing header, favicons, the README and social previews, replacing the "OS" monogram and the stock database icon.
+- One logo everywhere: the "OS" pixel monogram, redrawn as a sharp SVG, now appears in the app, the landing header, favicons, the README and social previews.
+- The landing page is back to its earlier design, with current facts: the published image, the seeded demo, Kubernetes as a third way to run it, and the AI providers that exist (Gemini, OpenAI, DeepSeek, Ollama). Feature screenshots are served from the site instead of raw GitHub links.
 - README and landing page describe the Kubernetes install, the monitoring role and certificate verification; roadmap marks M2 and M3 shipped.
 
 ### Removed
 
-- The duplicate "OS" monogram images.
+- "Request Early Access", the waitlist form and its hardcoded Supabase key from the landing page.
+- The duplicate monogram images.
 - Unused Supabase waitlist function and its `VITE_SUPABASE_ANON_KEY` environment variable.
 - Unused mockup images with retired branding.
 
