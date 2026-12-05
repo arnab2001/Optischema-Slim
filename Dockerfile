@@ -24,7 +24,7 @@ ENV VITE_API_URL=""
 RUN npm run build
 
 # --- Stage 2: Build Backend (Python Virtual Env) ---
-FROM python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34 AS backend-builder
+FROM python:3.15-slim@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e AS backend-builder
 WORKDIR /app
 
 # Install build tools
@@ -45,7 +45,7 @@ RUN pip install --upgrade pip setuptools wheel
 RUN pip install --no-cache-dir --require-hashes --no-deps -r requirements.lock && pip check
 
 # --- Final Stage: All-In-One Production Image ---
-FROM python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34 AS runner
+FROM python:3.15-slim@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e AS runner
 WORKDIR /app
 
 # Copy pre-compiled virtual environment
