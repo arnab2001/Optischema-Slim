@@ -156,6 +156,10 @@ Set these as environment variables on the container or the backend process.
 | Variable | Default | Purpose |
 |---|---|---|
 | `DATABASE_URL` | unset | Connect on startup. |
+| `DB_POOL_MIN_SIZE` | `1` | Initial pool size; at least 0 and no greater than the maximum. |
+| `DB_POOL_MAX_SIZE` | `4` | Maximum connections per backend process; 1–20. |
+| `DB_POOL_MAX_IDLE_SECONDS` | `300` | Close inactive pool connections after this many seconds; 0 disables idle expiry. |
+| `DB_POOLER` | `none` | `none` or `transaction`. Use `transaction` through PgBouncer or RDS Proxy to disable the prepared statement cache and omit the `search_path` startup parameter. |
 | `OBSERVATION_ONLY` | `false` | Keep the startup connection fixed and stop the UI from changing it. |
 | `POLLING_INTERVAL` | `30` | Seconds between samples of tracked queries (2 to 3600). |
 | `CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Browser origins allowed to call the API directly. |
