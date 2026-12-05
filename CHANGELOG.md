@@ -11,10 +11,13 @@ Every pull request adds its entry under **Unreleased**. A release moves those en
 - This changelog, backfilled for v0.2.0 and v0.3.0.
 - A CI check that fails a pull request without an entry here, a pull request template, and a `skip-changelog` label for changes with nothing to tell users.
 - Locked dependencies: `backend/requirements.lock` pins every Python package, including transitive ones, by version and hash. The image installs it with `pip install --require-hashes`, base images are pinned by digest, CI fails when a lock is out of date, and Dependabot proposes weekly updates. `make lock` regenerates the locks. ([#36](https://github.com/arnab2001/Optischema-Slim/issues/36))
+- Works through PgBouncer and RDS Proxy: set `DB_POOLER=transaction` to turn off asyncpg's prepared-statement cache and the `search_path` startup parameter, which transaction poolers reject. Without it, the connection error now names the setting. ([#37](https://github.com/arnab2001/Optischema-Slim/issues/37))
+- `DB_POOL_MIN_SIZE`, `DB_POOL_MAX_SIZE` and `DB_POOL_MAX_IDLE_SECONDS` set the connection pool. The connection status and the sidebar show how many connections OptiSchema holds. ([#37](https://github.com/arnab2001/Optischema-Slim/issues/37))
 - Dependabot groups minor and patch updates, opens each major update on its own, and keeps the Python 3.11 and Node 20 base images on their lines.
 
 ### Changed
 
+- OptiSchema holds fewer connections on your database: the pool is now 1 to 4 connections instead of 2 to 10. ([#37](https://github.com/arnab2001/Optischema-Slim/issues/37))
 - One logo everywhere: the "OS" pixel monogram, redrawn as a sharp SVG, now appears in the app, the landing header, favicons, the README and social previews.
 - The landing page is back to its earlier design, with current facts: the published image, the seeded demo, Kubernetes as a third way to run it, and the AI providers that exist (Gemini, OpenAI, DeepSeek, Ollama). Feature screenshots are served from the site instead of raw GitHub links.
 - README and landing page describe the Kubernetes install, the monitoring role and certificate verification; roadmap marks M2 and M3 shipped.

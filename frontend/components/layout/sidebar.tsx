@@ -63,7 +63,7 @@ const settingsItem: NavItem = { href: "/settings", label: "Settings", icon: Sett
 export function Sidebar({compact = false}: {compact?: boolean}) {
     const { isSidebarCollapsed: collapsed, toggleSidebar } = useAppStore();
     const isSidebarCollapsed = compact || collapsed;
-    const { isConnected, syncStatus, database: liveDatabase, host: liveHost, savedConnectionId: activeConnectionId } = useConnectionStore();
+    const { isConnected, pool, syncStatus, database: liveDatabase, host: liveHost, savedConnectionId: activeConnectionId } = useConnectionStore();
     const { pathname } = useLocation();
     const [connectionDropdownOpen, setConnectionDropdownOpen] = useState(false);
     const [savedConnections, setSavedConnections] = useState<SavedConnection[]>([]);
@@ -171,6 +171,11 @@ export function Sidebar({compact = false}: {compact?: boolean}) {
                     </span>}
                     {!isSidebarCollapsed && <ChevronsUpDown className="wb-faint size-3.5 shrink-0" aria-hidden="true" />}
                 </button>
+
+                {isConnected && pool && !isSidebarCollapsed && <p className="wb-muted px-2 pt-1 font-mono text-2xs">
+                    Connections {pool.size} of {pool.max_size}<br />
+                    <span className="wb-faint">pooler: {pool.pooler}</span>
+                </p>}
 
                 {connectionDropdownOpen && <div id="workspace-connections"
                     className={`wb-popover absolute z-40 max-h-[65dvh] overflow-auto p-1 ${isSidebarCollapsed ? "left-full top-0 ml-1 w-64" : "inset-x-2 top-full mt-1"}`}>

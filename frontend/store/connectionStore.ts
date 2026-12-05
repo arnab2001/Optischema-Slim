@@ -6,6 +6,7 @@ if (typeof window !== 'undefined') {
 
 interface ConnectionState {
     isConnected: boolean;
+    pool: { min_size: number; max_size: number; size: number; in_use: number; idle: number; pooler: 'none' | 'transaction' } | null;
     observationOnly: boolean;
     outcomeDemo: boolean;
     /** OptiSchema's backend runs in a container, so `localhost` there is not this machine. */
@@ -30,6 +31,7 @@ interface ConnectionState {
 
 export const useConnectionStore = create<ConnectionState>((set) => ({
     isConnected: false,
+    pool: null,
     observationOnly: false,
     outcomeDemo: false,
     inContainer: false,
@@ -54,6 +56,7 @@ export const useConnectionStore = create<ConnectionState>((set) => ({
                 const data = await res.json();
                 set({
                     isConnected: data.connected,
+                    pool: data.connected ? data.pool ?? null : null,
                     connectionStatus: data.connected ? 'connected' : 'idle',
                     observationOnly: Boolean(data.observation_only),
                     outcomeDemo: Boolean(data.outcome_demo),
@@ -65,11 +68,12 @@ export const useConnectionStore = create<ConnectionState>((set) => ({
                 });
             }
         } catch {
-            set({ isConnected: false, connectionStatus: 'idle' });
+            set({ isConnected: false, pool: null, connectionStatus: 'idle' });
         }
     },
 
     disconnect: () => set({
+        pool: null,
         isConnected: false,
         connectionString: null,
         connectionStatus: 'idle',
