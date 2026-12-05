@@ -49,22 +49,49 @@ async def get_db_info():
     db_info = await metric_service.fetch_db_info()
     return db_info
 
-@router.get("/load")
-async def get_load(window: int = Query(default=3600)):
-    from services.load_sampler import BUCKET_SECONDS, read_load, sampler
-
+def validate_load(window, dimension, filter_dimension, filter_value):
+    from services.load_sampler import BUCKET_SECONDS, DIMENSIONS
     if window not in BUCKET_SECONDS:
         raise HTTPException(422, "Window must be 900, 3600, 21600, or 86400 seconds.")
+    for value in (dimension, filter_dimension):
+        if value is not None and value not in DIMENSIONS:
+            raise HTTPException(422, "Dimension must be one of: " + ", ".join(DIMENSIONS))
+    if (filter_dimension is None) != (filter_value is None):
+        raise HTTPException(422, "filter_dimension and filter_value must be supplied together.")
+
+
+async def load_response(window, dimension, filter_dimension, filter_value, top=False):
+    from services.load_sampler import read_load, read_top, sampler
+    validate_load(window, dimension, filter_dimension, filter_value)
     pool = await connection_manager.get_pool()
     generation = connection_manager.generation
     target = target_id(pool) if pool else None
     if not target:
         raise HTTPException(409, "Connect to a database with tracking identity access to view load.")
-    result = await read_load(target, window, time.time())
+    args = (target, window, time.time(), dimension, filter_dimension, filter_value)
+    if top:
+        note = sampler.rates_note if pool is sampler.pool and generation == sampler.generation else None
+        result = await read_top(*args, rates_note=note)
+    else:
+        result = await read_load(*args)
     if generation != connection_manager.generation or target_id(pool) != target:
         raise HTTPException(409, "The connected database changed. Refresh to view its load.")
+    if top:
+        return result
     return dict(target=target, window=window, interval_seconds=settings.load_sample_interval,
                 **sampler.metadata(pool, generation), **result)
+
+
+@router.get("/load")
+async def get_load(window: int = Query(default=3600), slice: str = "waits",
+                   filter_dimension: str | None = None, filter_value: str | None = None):
+    return await load_response(window, slice, filter_dimension, filter_value)
+
+
+@router.get("/load/top")
+async def get_load_top(window: int = Query(default=3600), dimension: str = "sql",
+                       filter_dimension: str | None = None, filter_value: str | None = None):
+    return await load_response(window, dimension, filter_dimension, filter_value, top=True)
 
 
 @router.get("/{queryid}")

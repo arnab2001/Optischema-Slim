@@ -10,7 +10,7 @@ OptiSchema Slim is a self-hosted PostgreSQL workbench. Pick a costly query, ship
 - **Measured, not estimated.** Reports compare call counts and mean execution time per call from `pg_stat_statements` before and after your deployment. A planner estimate never counts as a measured result.
 - **Honest about evidence.** Statistics resets, missing samples and restarts make a result inconclusive and say why, instead of producing a number.
 - **Shows what it cannot see.** It measures how much of the server's statement time it can list, names roles hidden by permissions, and moves you to the database where the work runs.
-- **Database load at a glance.** The dashboard opens with average active sessions over time, stacked by wait class, like Amazon RDS Performance Insights. Gaps mark missing samples.
+- **Database load, by query.** Average active sessions over time, like Amazon RDS Performance Insights: slice by wait event, SQL, host, user, application, database or session type, and pick a Top SQL row to see where its time goes, with calls/sec, rows/sec and latency per call. SQL literals are stripped before anything is stored.
 - **Lock tree.** See which session blocks which, with nested waiters, lock details and copyable cancel or terminate SQL. Read-only snapshots.
 - **Index ideas, labelled.** Suggested indexes are tested against the planner with HypoPG when it is installed, and marked not tested when it is not.
 - **AI is optional.** Tracking, reports and exports work without it. Cloud AI providers receive query text, schema and plans only when you ask for analysis; Ollama keeps it local.

@@ -13,10 +13,10 @@ from routers.metrics import router
 
 def test_buckets_average_zero_ticks_gaps_and_order():
     ticks = [dict(at=1), dict(at=11), dict(at=31)]
-    rows = [dict(at=1, wait_class="CPU", sessions=2),
-            dict(at=1, wait_class="Lock", sessions=4)]
+    rows = [dict(at=1, wait_event="CPU", sessions=2),
+            dict(at=1, wait_event="Lock", sessions=4)]
     result = load.bucket_samples(ticks, rows, window=900, now=900)
-    assert result["classes"] == ["Lock", "CPU"]
+    assert [s["key"] for s in result["series"]] == ["Lock", "CPU"]
     assert result["buckets"][0] == dict(start=0, samples=2, aas={"Lock": 2, "CPU": 1}, peak=6)
     assert result["buckets"][1] == dict(start=15, samples=0, aas=None, peak=None)
     assert result["buckets"][2]["aas"] == {"Lock": 0, "CPU": 0}
@@ -44,7 +44,7 @@ def test_window_validation_and_disconnected(monkeypatch):
 
 class Pool:
     def __init__(self):
-        self.rows = [{"wait_class": "CPU", "sessions": 2}]
+        self.rows = [dict(wait_event="CPU", query_id=None, query="select 1", usename="user", client="local", application="app", datname="db", backend_type="client backend", sessions=2)]
         self.metadata_calls = 0
         self.swap = False
 
@@ -54,10 +54,10 @@ class Pool:
 
     async def fetchrow(self, query, **kwargs):
         self.metadata_calls += 1
-        return dict(reads_all_sessions=False, max_connections=100)
+        return dict(reads_all_sessions=False, max_connections=100, server_version_num=130000)
 
     async def fetch(self, query, **kwargs):
-        assert "backend_type = 'client backend'" in query
+        assert "backend_type IN ('client backend', 'parallel worker', 'autovacuum worker')" in query
         assert "datname =" not in query
         assert "pid <> pg_backend_pid()" in query
         if self.swap:
@@ -83,7 +83,7 @@ async def test_sampler_storage_zero_ticks_and_generation(tmp_path, monkeypatch):
     await sampler.sample()
     assert sampler.metadata(pool, 2) == dict(reads_all_sessions=None, max_connections=None)
     with sqlite3.connect(storage.DB_PATH) as db:
-        assert db.execute("SELECT wait_class,sessions FROM load_samples").fetchall() == [("CPU", 2)]
+        assert db.execute("SELECT wait_event,sessions FROM load_activity").fetchall() == [("CPU", 2)]
         assert db.execute("SELECT count(*) FROM load_ticks").fetchone() == (2,)
     pool.swap = False
     await sampler.sample()
@@ -104,7 +104,7 @@ async def test_read_load_isolates_targets_and_prunes_both_tables(tmp_path, monke
     with sqlite3.connect(storage.DB_PATH) as db:
         db.executemany("INSERT INTO load_ticks VALUES (?, ?, 10)",
                        [("a", now - 10), ("b", now - 10), ("a", 1)])
-        db.executemany("INSERT INTO load_samples VALUES (?, ?, 'CPU', ?)",
+        db.executemany("INSERT INTO load_activity VALUES (?, ?, 'CPU', 'q:1', 'user', 'local', 'app', 'db', 'client backend', ?)",
                        [("a", now - 10, 2), ("b", now - 10, 99), ("a", 1, 1)])
     await load.prune_samples(now)
     result = await load.read_load("a", 900, now)
@@ -113,7 +113,7 @@ async def test_read_load_isolates_targets_and_prunes_both_tables(tmp_path, monke
     assert sum(b["samples"] for b in result["buckets"]) == 1
     with sqlite3.connect(storage.DB_PATH) as db:
         assert db.execute("SELECT count(*) FROM load_ticks").fetchone() == (2,)
-        assert db.execute("SELECT count(*) FROM load_samples").fetchone() == (2,)
+        assert db.execute("SELECT count(*) FROM load_activity").fetchone() == (2,)
 
 
 @pytest.mark.asyncio
