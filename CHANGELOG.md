@@ -13,6 +13,7 @@ Every pull request adds its entry under **Unreleased**. A release moves those en
 - Locked dependencies: `backend/requirements.lock` pins every Python package, including transitive ones, by version and hash. The image installs it with `pip install --require-hashes`, base images are pinned by digest, CI fails when a lock is out of date, and Dependabot proposes weekly updates. `make lock` regenerates the locks. ([#36](https://github.com/arnab2001/Optischema-Slim/issues/36))
 - Works through PgBouncer and RDS Proxy: set `DB_POOLER=transaction` to turn off asyncpg's prepared-statement cache and the `search_path` startup parameter, which transaction poolers reject. Without it, the connection error now names the setting. ([#37](https://github.com/arnab2001/Optischema-Slim/issues/37))
 - `DB_POOL_MIN_SIZE`, `DB_POOL_MAX_SIZE` and `DB_POOL_MAX_IDLE_SECONDS` set the connection pool. The connection status and the sidebar show how many connections OptiSchema holds. ([#37](https://github.com/arnab2001/Optischema-Slim/issues/37))
+- Dependabot groups minor and patch updates, opens each major update on its own, and keeps the Python 3.11 and Node 20 base images on their lines.
 
 ### Changed
 
