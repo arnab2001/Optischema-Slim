@@ -66,6 +66,7 @@ function Session({node, root = false, depth = 0}: {node: LockSession; root?: boo
     <Query query={node.query} root={root} />
     {!!node.also_blocked_by?.length && <p className="wb-muted mt-1 text-xs">also blocked by {node.also_blocked_by.map(pid => `pid ${pid}`).join(", ")}</p>}
     {node.expanded_elsewhere && <p className="wb-faint mt-1 text-xs">Subtree expanded elsewhere.</p>}
+    {!!node.deeper_waiting && <p className="wb-muted mt-2 text-xs">{node.deeper_waiting} more sessions waiting further down this chain.</p>}
     {root && <div className="mt-3 flex flex-wrap items-center gap-2">
       <button type="button" className="wb-control" title="OptiSchema does not run these." onClick={() => void copyCommand(node.pid, "cancel")}>Copy cancel</button>
       <button type="button" className="wb-control" title="OptiSchema does not run these." onClick={() => void copyCommand(node.pid, "terminate")}>Copy terminate</button>

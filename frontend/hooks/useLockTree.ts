@@ -23,6 +23,7 @@ export type LockSession = {
   unknown?: boolean;
   also_blocked_by?: number[];
   expanded_elsewhere?: boolean;
+  deeper_waiting?: number;
   in_cycle?: boolean;
   cycle_pids?: number[];
   children: LockSession[];

@@ -22,7 +22,7 @@ fail() {
 }
 cleanup() {
   [ -z "$APP_PID" ] || kill "$APP_PID" 2>/dev/null || true
-  docker rm -f "$NAME" >/dev/null 2>&1 || true
+  docker rm -f --volumes "$NAME" >/dev/null 2>&1 || true
   for pid in "${CLIENT_PIDS[@]}"; do kill "$pid" 2>/dev/null || true; done
   rm -rf "$WORK"
 }

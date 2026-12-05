@@ -1,5 +1,5 @@
 "use client";
-import type { LockSummary } from "@/hooks/useLockTree";
+import { useLockTree } from "@/hooks/useLockTree";
 import { DataCoverage } from "@/components/data-coverage";
 import { coverageGap } from "@/lib/visibility";
 
@@ -31,7 +31,8 @@ const FIRST_RUN_HINT = "optischema:first-run-hint-dismissed";
 
 export default function DashboardPage() {
   const navigate = useNavigate();
-  const [locks, setLocks] = useState<LockSummary | null>(null);
+  // Polled on its own schedule so load-chart refreshes never cancel it.
+  const locks = useLockTree(false).data?.summary ?? null;
   const {hash} = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const trigger = useRef<HTMLElement | null>(null);
@@ -223,7 +224,7 @@ export default function DashboardPage() {
           </div>
         </header>
 
-        <Suspense fallback={<div className="wb-skeleton h-80 rounded-lg" />}><DatabaseLoad onLocksChange={setLocks} /></Suspense>
+        <Suspense fallback={<div className="wb-skeleton h-80 rounded-lg" />}><DatabaseLoad /></Suspense>
         {isConnected && locks && locks.blocked_sessions > 0 && <Link to="/locks" className="wb-link block text-sm">
           {locks.blocked_sessions} sessions blocked by {locks.root_blockers} root blockers → View lock tree
         </Link>}

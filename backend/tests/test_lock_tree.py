@@ -158,3 +158,36 @@ def test_wait_start_uses_pg_locks_waitstart_from_postgres_14():
     assert "COALESCE(l.waitstart, state_change)" in snapshot_sql("140000")
     old = snapshot_sql("130012")
     assert "NULL::timestamptz AS waitstart" in old and "{waitstart}" not in old
+
+
+def test_thousand_deep_queue_does_not_hit_recursion_limit():
+    from services.lock_tree import MAX_DEPTH, build_lock_tree
+    # Each queued waiter is blocked by the holder and by everyone ahead of it.
+    n = 1200
+    sessions = [{"pid": 1, "blocked_by": [], "state": "idle in transaction"}]
+    sessions += [{"pid": p, "blocked_by": list(range(1, p))[-3:], "waiting_seconds": 1} for p in range(2, n + 1)]
+    tree = build_lock_tree(sessions)
+    assert tree["summary"]["blocked_sessions"] == n - 1 and tree["summary"]["root_blockers"] == 1
+    depth, node = 0, tree["roots"][0]
+    while node["children"]:
+        node, depth = node["children"][0], depth + 1
+    assert depth == MAX_DEPTH and node["deeper_waiting"] > 0
+    import json
+    json.dumps(tree)  # serialises without hitting a nesting limit
+
+
+def test_self_pid_is_not_a_deadlock():
+    from services.lock_tree import build_lock_tree
+    tree = build_lock_tree([{"pid": 5, "blocked_by": [5]}])
+    assert tree["cycles"] == [] and tree["summary"]["blocked_sessions"] == 0
+
+
+def test_cycle_under_a_natural_root_adds_no_extra_root():
+    from services.lock_tree import build_lock_tree
+    tree = build_lock_tree([
+        {"pid": 1, "blocked_by": []},
+        {"pid": 2, "blocked_by": [3, 1]},
+        {"pid": 3, "blocked_by": [2]},
+    ])
+    assert [r["pid"] for r in tree["roots"]] == [1]
+    assert tree["summary"]["root_blockers"] == 1 and tree["cycles"] == [[2, 3]]
