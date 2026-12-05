@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
+import { copyCommand } from "@/lib/lock-commands";
+import { LockGraph } from "@/components/locks/lock-graph";
 import { useLockTree, type LockSession } from "@/hooks/useLockTree";
 
 function duration(seconds: number | null) {
@@ -16,15 +17,6 @@ function Query({query, root}: {query: string | null; root: boolean}) {
     {query && <button type="button" className="wb-faint mt-1 text-xs underline" aria-expanded={expanded}
       onClick={() => setExpanded(value => !value)}>{expanded ? "Collapse query" : "Expand query"}</button>}
   </div>;
-}
-
-async function copyCommand(pid: number, action: "cancel" | "terminate") {
-  try {
-    await navigator.clipboard.writeText(`SELECT pg_${action}_backend(${pid});`);
-    toast.success(`Copied ${action} SQL. OptiSchema does not run these.`);
-  } catch {
-    toast.error("Could not copy SQL to the clipboard.");
-  }
 }
 
 function HiddenBlocker({node}: {node: LockSession}) {
@@ -104,7 +96,8 @@ export default function LocksPage() {
     {!connected || error || !data ? <p role="status" className="wb-surface wb-muted p-6 text-sm">{!connected ? "Connect a database to view its lock tree." : error || (live ? "Loading lock snapshot…" : "Resume to load a lock snapshot.")}</p>
       : data.summary.blocked_sessions === 0 ? <div className="wb-surface p-6 text-center"><h2 className="text-sm font-semibold">No sessions are blocked</h2>
         <p className="wb-muted mt-2 text-sm">When a session waits for a lock held by another, the chain appears here.</p></div>
-      : <div className="space-y-3">{data.roots.map(root => <article key={root.pid} aria-label={`Root blocker pid ${root.pid}`} className="wb-surface min-w-0 p-3 sm:p-4"><Session node={root} root /></article>)}
+      : <div className="min-w-0 space-y-3"><LockGraph graph={data.graph} />
+        <h2 className="text-sm font-semibold">Details</h2>{data.roots.map(root => <article key={root.pid} aria-label={`Root blocker pid ${root.pid}`} className="wb-surface min-w-0 p-3 sm:p-4"><Session node={root} root /></article>)}
         {data.roots.length === 0 && <p className="wb-muted text-sm">Blocking sessions are unavailable in this snapshot.</p>}</div>}
   </div>;
 }

@@ -28,6 +28,20 @@ export type LockSession = {
   cycle_pids?: number[];
   children: LockSession[];
 };
+export type LockGraphNode = Pick<LockSession,
+  "pid" | "usename" | "application_name" | "client_addr" | "datname" | "state" |
+  "backend_type" | "query" | "transaction_age_seconds" | "waiting_seconds" |
+  "locktype" | "mode" | "relation" | "transactionid" | "virtualxid"
+> & { unknown: boolean; root: boolean; in_cycle: boolean; blocks: number; blocked_total: number };
+export type LockGraphEdge = {
+  from: number;
+  to: number;
+  mode: string | null;
+  locktype: string | null;
+  target: string | null;
+  in_cycle: boolean;
+};
+export type LockGraphData = { nodes: LockGraphNode[]; edges: LockGraphEdge[]; implied_edges?: number; truncated: number };
 export type LockSummary = {
   blocked_sessions: number;
   root_blockers: number;
@@ -36,6 +50,7 @@ export type LockSummary = {
 };
 export type LockTree = {
   roots: LockSession[];
+  graph: LockGraphData;
   summary: LockSummary;
   cycles: number[][];
   reads_all_sessions: boolean;

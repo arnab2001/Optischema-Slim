@@ -5,6 +5,10 @@ makes a chain a thousand deep (each queued waiter is blocked by everyone ahead o
 it), and the page must still load during exactly that incident.
 """
 
+from collections import deque
+
+MAX_GRAPH_NODES = 400
+
 # Nesting deeper than this is not readable; deeper waiters are counted, not nested.
 MAX_DEPTH = 24
 
@@ -56,6 +60,111 @@ def _reachable(children, starts):
                 seen.add(child)
                 pending.append(child)
     return seen
+
+
+def _blocked_totals(involved, children, cycle_by_pid):
+    """Sessions transitively waiting on each pid, from one pass over the SCC condensation.
+
+    Cycle members share a component, so each counts its partners as waiting on it, as a
+    plain reachability walk would. Bitmasks keep a thousand-deep queue fast.
+    """
+    component = {pid: id(cycle_by_pid[pid]) if pid in cycle_by_pid else pid for pid in involved}
+    bit = {pid: 1 << i for i, pid in enumerate(involved)}
+    members, kids = {}, {}
+    for pid in involved:
+        c = component[pid]
+        members[c] = members.get(c, 0) | bit[pid]
+        kids.setdefault(c, set()).update(component[k] for k in children[pid]
+                                         if k in component and component[k] != c)
+    indegree = {c: 0 for c in members}
+    for c in kids:
+        for k in kids[c]:
+            indegree[k] += 1
+    order = [c for c, n in indegree.items() if n == 0]
+    for c in order:
+        for k in kids[c]:
+            indegree[k] -= 1
+            if indegree[k] == 0:
+                order.append(k)
+    below = {}
+    for c in reversed(order):
+        mask = 0
+        for k in kids[c]:
+            mask |= members[k] | below[k]
+        below[c] = mask
+    return {pid: bin(below[component[pid]] | members[component[pid]]).count("1") - 1
+            for pid in involved}
+
+
+def _build_graph(sessions, children, root_pids, cycle_by_pid):
+    involved = {p for p, s in sessions.items() if children[p] or s["blocked_by"]}
+    # Seed every root before visiting any descendants, including isolated cycles.
+    pending = deque(dict.fromkeys(root_pids))
+    seen = set(pending)
+    kept = []
+    while pending and len(kept) < MAX_GRAPH_NODES:
+        pid = pending.popleft()
+        kept.append(pid)
+        for child in children[pid]:
+            if child not in seen:
+                seen.add(child)
+                pending.append(child)
+    fields = (
+        "pid", "usename", "application_name", "client_addr", "datname", "state",
+        "backend_type", "query", "transaction_age_seconds", "waiting_seconds",
+        "locktype", "mode", "relation", "transactionid", "virtualxid",
+    )
+    blocked_total = _blocked_totals(involved, children, cycle_by_pid)
+    nodes = []
+    for pid in kept:
+        session = sessions[pid]
+        # A session of another role is in the snapshot, but without pg_read_all_stats
+        # its details are masked; draw it like a blocker this role cannot see.
+        masked = session.get("query") == "<insufficient privilege>"
+        nodes.append(dict(
+            {field: session.get(field) for field in fields},
+            unknown=bool(session.get("unknown")) or masked,
+            root=bool(children[pid]) and not session["blocked_by"],
+            in_cycle=pid in cycle_by_pid,
+            blocks=len(children[pid]),
+            blocked_total=blocked_total[pid],
+        ))
+    retained = set(kept)
+    # In a lock queue every waiter is blocked by everyone ahead of it, which would draw
+    # O(n^2) arrows. Skip an arrow when another blocker of the same waiter already waits
+    # on that blocker: the path through it shows the same dependency. Bitmasks keep this
+    # linear in the number of arrows drawn.
+    index = {pid: i for i, pid in enumerate(kept)}
+    masks = {pid: sum(1 << index[b] for b in set(sessions[pid]["blocked_by"]) if b in index) for pid in kept}
+    edges = []
+    implied = 0
+    for waiter in kept:
+        session = sessions[waiter]
+        target = (session.get("relation")
+                  or (f"transaction {session['transactionid']}" if session.get("transactionid") else None)
+                  or (f"virtual transaction {session['virtualxid']}" if session.get("virtualxid") else None)
+                  or session.get("locktype"))
+        blockers = [b for b in dict.fromkeys(session["blocked_by"]) if b in retained]
+        # Only blockers outside the waiter's own cycle may imply an arrow: inside a
+        # cycle each member "covers" the other, which would hide the arrow into it.
+        own_cycle = cycle_by_pid.get(waiter)
+        covered = 0
+        for blocker in blockers:
+            if own_cycle is None or cycle_by_pid.get(blocker) is not own_cycle:
+                covered |= masks[blocker]
+        direct = [b for b in blockers if b in cycle_by_pid or not covered >> index[b] & 1]
+        if not direct:
+            direct = blockers
+        implied += len(blockers) - len(direct)
+        for blocker in direct:
+            edges.append({
+                "from": blocker, "to": waiter, "mode": session.get("mode"),
+                "locktype": session.get("locktype"), "target": target,
+                "in_cycle": blocker in cycle_by_pid and
+                cycle_by_pid[blocker] is cycle_by_pid.get(waiter),
+            })
+    return {"nodes": nodes, "edges": edges, "implied_edges": implied,
+            "truncated": len(involved) - len(kept)}
 
 
 def build_lock_tree(sessions):
@@ -130,6 +239,7 @@ def build_lock_tree(sessions):
 
     return {
         "roots": roots,
+        "graph": _build_graph(sessions, children, root_pids, cycle_by_pid),
         "cycles": cycles,
         "summary": {
             "blocked_sessions": sum(bool(s["blocked_by"]) for s in sessions.values()),

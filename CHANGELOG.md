@@ -12,6 +12,7 @@ Every pull request adds its entry under **Unreleased**. A release moves those en
 
 ### Added
 
+- A blocking graph above the lock tree: one node per session, arrows from each blocking session to the sessions waiting on it, the requested lock on each waiter, deadlock cycles in red, zoom, and a details panel with copyable cancel and terminate SQL. In a lock queue, arrows that are implied by a path through another waiter are left out, so a queue does not draw an arrow to every session ahead. Draws up to 400 sessions. ([#70](https://github.com/arnab2001/Optischema-Slim/issues/70))
 - A read-only lock tree showing root blockers, nested waiting sessions, lock details, wait durations and deadlock cycles. The Monitor links to it when sessions are blocked; cancel and terminate commands can be copied but are never run by OptiSchema. ([#65](https://github.com/arnab2001/Optischema-Slim/issues/65))
 
 ## [0.4.0-rc1] - 2026-12-05
