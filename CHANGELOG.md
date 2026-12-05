@@ -6,6 +6,10 @@ Every pull request adds its entry under **Unreleased**. A release moves those en
 
 ## [Unreleased]
 
+### Changed
+
+- The database load chart is driven by queries, like Amazon RDS Performance Insights. Slice average active sessions by wait event (`Lock:relation`, `IO:DataFileRead`, `CPU`), SQL, host, user, session type, application or database, as bars or lines. A Dimensions table below lists Top SQL, waits, hosts, users and more; selecting a row filters the chart. Top SQL shows calls/sec, rows/sec and ms/call from `pg_stat_statements` on PostgreSQL 14+. SQL text is stored only with literals removed. Load history recorded by v0.4.0-rc1 is not carried over. ([#69](https://github.com/arnab2001/Optischema-Slim/issues/69))
+
 ### Added
 
 - A blocking graph above the lock tree: one node per session, arrows from each blocking session to the sessions waiting on it, the requested lock on each waiter, deadlock cycles in red, zoom, and a details panel with copyable cancel and terminate SQL. In a lock queue, arrows that are implied by a path through another waiter are left out, so a queue does not draw an arrow to every session ahead. Draws up to 400 sessions. ([#70](https://github.com/arnab2001/Optischema-Slim/issues/70))

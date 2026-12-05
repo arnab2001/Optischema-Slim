@@ -45,6 +45,23 @@ async def init_db():
         await db.execute("CREATE INDEX IF NOT EXISTS load_samples_by_time ON load_samples(at)")
         await db.execute("CREATE INDEX IF NOT EXISTS load_ticks_by_time ON load_ticks(at)")
 
+        await db.execute("""CREATE TABLE IF NOT EXISTS load_activity (
+            target TEXT NOT NULL, at REAL NOT NULL, wait_event TEXT NOT NULL,
+            query_key TEXT NOT NULL, usename TEXT NOT NULL, client TEXT NOT NULL,
+            application TEXT NOT NULL, datname TEXT NOT NULL, backend_type TEXT NOT NULL,
+            sessions INTEGER NOT NULL)""")
+        await db.execute("CREATE INDEX IF NOT EXISTS load_activity_target_time ON load_activity(target, at)")
+        await db.execute("CREATE INDEX IF NOT EXISTS load_activity_by_time ON load_activity(at)")
+        await db.execute("""CREATE TABLE IF NOT EXISTS load_statements (
+            target TEXT NOT NULL, query_key TEXT NOT NULL, query_id TEXT,
+            text TEXT NOT NULL, last_seen REAL NOT NULL, PRIMARY KEY(target, query_key))""")
+        await db.execute("CREATE INDEX IF NOT EXISTS load_statements_by_time ON load_statements(last_seen)")
+        await db.execute("""CREATE TABLE IF NOT EXISTS load_statement_stats (
+            target TEXT NOT NULL, at REAL NOT NULL, query_id TEXT NOT NULL,
+            calls REAL NOT NULL, rows REAL NOT NULL, total_exec_time REAL NOT NULL,
+            PRIMARY KEY(target, query_id, at))""")
+        await db.execute("CREATE INDEX IF NOT EXISTS load_statement_stats_by_time ON load_statement_stats(at)")
+
         await db.execute("""CREATE TABLE IF NOT EXISTS tracked_queries (
             id INTEGER PRIMARY KEY, target TEXT NOT NULL, queryid TEXT NOT NULL,
             userid INTEGER NOT NULL, toplevel INTEGER NOT NULL, generation INTEGER NOT NULL DEFAULT 0,
