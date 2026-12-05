@@ -5,7 +5,7 @@ name: Changelog
 # CI-only edits or typo fixes.
 on:
   pull_request:
-    types: [opened, synchronize, reopened, labeled, unlabeled]
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
 
 permissions:
   contents: read
@@ -21,18 +21,4 @@ jobs:
       - name: Require a CHANGELOG.md entry
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
-        run: |
-          if ! git diff --name-only "$BASE"...HEAD | grep -qx CHANGELOG.md; then
-            echo "::error file=CHANGELOG.md::Add an entry under ## [Unreleased] in CHANGELOG.md, or label the PR skip-changelog."
-            exit 1
-          fi
-          # The added lines must land in the Unreleased section.
-          unreleased=$(awk '/^## \[Unreleased\]/{on=1; next} /^## \[/{on=0} on' CHANGELOG.md)
-          # Entries are list items ("- ..."); headings alone do not count.
-          added=$(git diff -U0 "$BASE"...HEAD -- CHANGELOG.md | grep '^+- ' | sed 's/^+//' || true)
-          if [ -z "$added" ]; then echo "::error file=CHANGELOG.md::Add a list item (- ...) under ## [Unreleased] in CHANGELOG.md."; exit 1; fi
-          while IFS= read -r line; do
-            if printf '%s\n' "$unreleased" | grep -qxF -- "$line"; then echo "Entry found under Unreleased: $line"; exit 0; fi
-          done <<< "$added"
-          echo "::error file=CHANGELOG.md::Put the new entry under ## [Unreleased]."
-          exit 1
+        run: python3 .github/scripts/check_changelog.py "$BASE"
