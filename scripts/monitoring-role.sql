@@ -48,6 +48,10 @@ GRANT EXECUTE ON FUNCTION pg_catalog.pg_control_system() TO :"role";
 CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
 
 \if :{?hypopg}
+\else
+  \set hypopg off
+\endif
+\if :hypopg
   CREATE EXTENSION IF NOT EXISTS hypopg;
 \endif
 
