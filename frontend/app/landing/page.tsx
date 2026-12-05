@@ -418,7 +418,7 @@ export default function LandingPage() {
                   <span className="text-slate-600">#</span>
                   <span>Clone & Run</span>
                 </div>
-                <div className="space-y-1">
+                <div className="space-y-1 [overflow-wrap:anywhere]">
                   <p><span className="text-purple-400">git</span> clone https://github.com/arnab2001/Optischema-Slim</p>
                   <p>cd Optischema-Slim</p>
                   <p>OPTISCHEMA_IMAGE=ghcr.io/arnab2001/optischema-slim:latest <span className="text-blue-400">docker</span> compose -f docker-compose.outcome.yml up -d</p>
@@ -446,7 +446,7 @@ export default function LandingPage() {
                   <span className="text-slate-400">#</span>
                   <span>Run the image</span>
                 </div>
-                <div className="space-y-1">
+                <div className="space-y-1 [overflow-wrap:anywhere]">
                   <p><span className="text-blue-600">docker</span> run --rm -p 127.0.0.1:8080:8080 -v optischema-history:/app/data ghcr.io/arnab2001/optischema-slim:latest</p>
                 </div>
               </div>
