@@ -94,3 +94,17 @@ test("stepNetworkPhysics settles smoothly and pulls connected neighbors when dra
   }
   assert.ok(bodies.get(3).x > beforeLeaf, "connected leaf should flex toward dragged blocker");
 });
+
+test("a fan of 399 waiters on one blocker stays compact and still between refreshes", () => {
+  const nodes = [node(1, { root: true, blocks: 399, blocked_total: 399 })], edges = [];
+  for (let pid = 2; pid <= 400; pid++) { nodes.push(node(pid)); edges.push(edge(1, pid)); }
+  const fan = { nodes, edges, implied_edges: 0, truncated: false };
+  let layout = layoutLockNetwork(fan, undefined, 2);
+  // Was 769 x 31945: the layered start put every waiter in one column.
+  assert.ok(layout.width < 3000 && layout.height < 3000, `${layout.width} x ${layout.height}`);
+  for (let refresh = 0; refresh < 3; refresh++) layout = layoutLockNetwork(fan, layout.positions, 2);
+  const next = layoutLockNetwork(fan, layout.positions, 2);
+  let moved = 0;
+  for (const [pid, p] of layout.positions) moved = Math.max(moved, Math.hypot(p.x - next.positions.get(pid).x, p.y - next.positions.get(pid).y));
+  assert.ok(moved < 40, `moved ${moved}`);
+});

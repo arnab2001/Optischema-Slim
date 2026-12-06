@@ -163,6 +163,8 @@ function NodeDetails({
 }
 
 type View = { k: number; x: number; y: number };
+// Low enough that Fit can show a 400-session snapshot in a small panel.
+const MIN_ZOOM = 0.05;
 
 function nodeTone(node: LockGraphNode) {
   if (node.in_cycle) return { stroke: "var(--wb-negative)", fill: "color-mix(in srgb, var(--wb-negative) 16%, var(--wb-surface))" };
@@ -201,22 +203,27 @@ export function LockGraph({
   const svg = useRef<SVGSVGElement>(null);
 
   const [aspect, setAspect] = useState(2);
+  const [viewport, setViewport] = useState("");
   useEffect(() => {
     const el = svg.current;
     if (!el) return;
     const observer = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect;
-      if (width && height) setAspect(a => Math.abs(a - width / height) > 0.25 ? width / height : a);
+      if (!width || !height) return;
+      setAspect(a => Math.abs(a - width / height) > 0.25 ? width / height : a);
+      setViewport(`${Math.round(width)}x${Math.round(height)}`);
     });
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
 
+  const [layoutVersion, setLayoutVersion] = useState(0);
   const layout = useMemo(() => {
     const result = layoutLockNetwork(graph, placed.current, aspect);
     placed.current = result.positions;
     return result;
-  }, [graph, aspect]);
+    // layoutVersion: Reset clears placed positions and asks for a fresh layout.
+  }, [graph, aspect, layoutVersion]);
 
   const chains = useMemo(() => connectedComponents(graph), [graph]);
   const [, redraw] = useState(0);
@@ -402,13 +409,11 @@ export function LockGraph({
   const computeFitView = useCallback((pids?: Set<number>): View | null => {
     const box = svg.current?.getBoundingClientRect();
     if (!box || !layout.width || !box.width || !box.height) return null;
-    if (!pids || pids.size === 0) {
-      const k = Math.max(0.25, Math.min(1.35, box.width / layout.width, box.height / layout.height));
-      return { k, x: (box.width - layout.width * k) / 2, y: (box.height - layout.height * k) / 2 };
-    }
+    const whole = !pids || pids.size === 0;
+    const members = whole ? layout.positions.keys() : pids;
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    for (const pid of pids) {
-      const p = pinned.current.get(pid) ?? layout.positions.get(pid);
+    for (const pid of members) {
+      const p = pinned.current.get(pid) ?? bodies.current.get(pid) ?? layout.positions.get(pid);
       const r = layout.radius.get(pid) ?? 20;
       if (!p) continue;
       minX = Math.min(minX, p.x - r);
@@ -420,7 +425,9 @@ export function LockGraph({
     const pad = 52;
     const w = Math.max(120, maxX - minX + pad * 2);
     const h = Math.max(120, maxY - minY + pad * 2);
-    const k = Math.max(0.35, Math.min(1.45, box.width / w, box.height / h));
+    const k = whole
+      ? Math.max(MIN_ZOOM, Math.min(1.35, box.width / w, box.height / h))
+      : Math.max(0.35, Math.min(1.45, box.width / w, box.height / h));
     const cx = (minX + maxX) / 2;
     const cy = (minY + maxY) / 2;
     return { k, x: box.width / 2 - cx * k, y: box.height / 2 - cy * k };
@@ -450,7 +457,7 @@ export function LockGraph({
       fit(!hasFittedOnce.current);
       hasFittedOnce.current = true;
     }
-  }, [layout, fit]);
+  }, [layout, fit, viewport]);
 
   useEffect(() => {
     if (selectedPid !== null && !byPid.has(selectedPid)) setSelectedPid(null);
@@ -492,7 +499,7 @@ export function LockGraph({
       const box = el.getBoundingClientRect();
       const px = event.clientX - box.left, py = event.clientY - box.top;
       setView(v => {
-        const k = Math.max(0.2, Math.min(3, v.k * Math.exp(-event.deltaY * 0.0015)));
+        const k = Math.max(MIN_ZOOM, Math.min(3, v.k * Math.exp(-event.deltaY * 0.0015)));
         return { k, x: px - (px - v.x) * k / v.k, y: py - (py - v.y) * k / v.k };
       });
     };
@@ -553,7 +560,7 @@ export function LockGraph({
     const box = svg.current?.getBoundingClientRect();
     const cx = (box?.width ?? 0) / 2, cy = (box?.height ?? 0) / 2;
     const v = viewRef.current;
-    const k = Math.max(0.2, Math.min(3, v.k * factor));
+    const k = Math.max(MIN_ZOOM, Math.min(3, v.k * factor));
     animateViewTo({ k, x: cx - (cx - v.x) * k / v.k, y: cy - (cy - v.y) * k / v.k });
   };
 
@@ -561,9 +568,10 @@ export function LockGraph({
     touched.current = false;
     pinned.current.clear();
     placed.current = new Map();
+    bodies.current.clear();
     setActiveChainId(null);
+    setLayoutVersion(v => v + 1); // the layout effect refits once the new layout exists
     wakePhysics();
-    fit(false);
   };
 
   const selectChain = (chainId: number | null) => {

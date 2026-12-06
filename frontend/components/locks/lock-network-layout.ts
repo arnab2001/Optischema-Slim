@@ -13,6 +13,42 @@ export function nodeRadius(node: LockGraphNode) {
 }
 
 /**
+ * The layered layout is a good start for chains, but a wide fan (one blocker, hundreds of
+ * waiters) puts every waiter in one column tens of thousands of units tall, further than
+ * the bounded simulation can pull back. When the layered start is much larger than the
+ * sessions need, start from a sunflower spiral instead, in breadth-first order from the
+ * roots, so blockers sit in the middle and their waiters around them.
+ */
+function compactSeed(graph: LockGraphData, layered: Map<number, Point>): Map<number, Point> {
+  const n = graph.nodes.length;
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const p of layered.values()) {
+    minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x);
+    minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y);
+  }
+  const side = 110 * Math.sqrt(n) + 400; // generous room for n sessions with labels
+  if (!n || (maxX - minX <= 2 * side && maxY - minY <= 2 * side)) return layered;
+  const incoming = new Set(graph.edges.map(e => e.to));
+  const out = new Map<number, number[]>();
+  for (const e of graph.edges) (out.get(e.from) ?? out.set(e.from, []).get(e.from)!).push(e.to);
+  const pids = graph.nodes.map(node => node.pid);
+  const order: number[] = [];
+  const seen = new Set<number>();
+  const starts = [...pids.filter(pid => !incoming.has(pid)).sort((a, b) => a - b), ...[...pids].sort((a, b) => a - b)];
+  for (const start of starts) {
+    if (seen.has(start)) continue;
+    seen.add(start); order.push(start);
+    for (let i = order.length - 1; i < order.length; i++) {
+      for (const next of (out.get(order[i]) ?? []).slice().sort((a, b) => a - b)) {
+        if (!seen.has(next)) { seen.add(next); order.push(next); }
+      }
+    }
+  }
+  const golden = Math.PI * (3 - Math.sqrt(5));
+  return new Map(order.map((pid, k) => [pid, { x: 43 * Math.sqrt(k) * Math.cos(k * golden), y: 43 * Math.sqrt(k) * Math.sin(k * golden) }]));
+}
+
+/**
  * Force-directed placement: edges pull connected sessions together, every pair of
  * sessions pushes apart, and circles never overlap. Deterministic: it starts from the
  * previous snapshot's positions (or the layered layout for new sessions), so a refresh
@@ -22,7 +58,7 @@ function layoutComponent(graph: LockGraphData, previous?: Map<number, Point>): N
   const n = graph.nodes.length;
   const radius = new Map(graph.nodes.map(node => [node.pid, nodeRadius(node)]));
   const index = new Map(graph.nodes.map((node, i) => [node.pid, i]));
-  const seed = layoutLockGraph(graph).positions;
+  const seed = compactSeed(graph, layoutLockGraph(graph).positions);
   const xs = new Float64Array(n), ys = new Float64Array(n);
   let known = 0;
   graph.nodes.forEach((node, i) => {
@@ -45,10 +81,13 @@ function layoutComponent(graph: LockGraphData, previous?: Map<number, Point>): N
   const links = graph.edges.map(e => [index.get(e.from)!, index.get(e.to)!] as const);
   const r = graph.nodes.map(node => radius.get(node.pid)!);
   // A settled picture only needs a short run; a fresh one needs more.
-  const iterations = known === n && n > 0 ? 60 : n > 150 ? 160 : 320;
+  const settled = known === n && n > 0;
+  const iterations = settled ? 60 : n > 150 ? 160 : 320;
   const dx = new Float64Array(n), dy = new Float64Array(n);
   for (let step = 0; step < iterations; step++) {
-    const limit = 40 * (1 - step / iterations) + 1;
+    // Refreshing a settled picture only nudges: big steps would make a crowded fan,
+    // whose forces never fully balance, churn on every poll.
+    const limit = (settled ? 4 : 40) * (1 - step / iterations) + (settled ? 0.2 : 1);
     dx.fill(0); dy.fill(0);
     for (let i = 0; i < n; i++) {
       for (let j = i + 1; j < n; j++) {
