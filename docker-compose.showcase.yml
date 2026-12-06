@@ -1,0 +1,107 @@
+# OptiSchema showcase: every feature with live data, for a demo.
+#
+#   docker compose -f docker-compose.showcase.yml up -d --build
+#   open http://127.0.0.1:8090
+#
+# A seeded shop database, six services of live traffic, lock scenarios that come and go
+# (including a deadlock), and a finished before/after report for one tracked query.
+# Stop with `down`; add `-v` to delete the data. See demo/showcase.md for a walkthrough.
+name: optischema-showcase
+services:
+  postgres:
+    build: ./demo/showcase
+    image: optischema-showcase-postgres:local
+    command:
+      - postgres
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - compute_query_id=on
+      - -c
+      - track_io_timing=on
+      - -c
+      - max_connections=200
+    environment:
+      POSTGRES_PASSWORD: showcase-only
+      POSTGRES_DB: optischema_showcase
+    volumes:
+      - showcase-db:/var/lib/postgresql
+    ports:
+      - "127.0.0.1:${SHOWCASE_DB_PORT:-5434}:5432"
+    healthcheck:
+      # Ready once the seed (the last init step) has created its final table.
+      test: ["CMD-SHELL", "psql -U postgres -d optischema_showcase -Atqc \"SELECT 1 FROM pg_class WHERE relname = 'ledger'\" | grep -q 1"]
+      interval: 3s
+      timeout: 5s
+      retries: 100
+      start_period: 30s
+
+  app:
+    build: .
+    image: optischema-slim:showcase
+    environment:
+      DATABASE_URL: postgresql://postgres:showcase-only@postgres/optischema_showcase
+      POLLING_INTERVAL: "2"
+      LOAD_SAMPLE_INTERVAL: "5"
+      # Optional AI analysis: export a key before `up`, or leave unset.
+      LLM_PROVIDER: ${LLM_PROVIDER:-gemini}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+    volumes:
+      - showcase-history:/app/data
+    ports:
+      - "127.0.0.1:${SHOWCASE_PORT:-8090}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  workload:
+    build: ./demo/showcase
+    image: optischema-showcase-postgres:local
+    entrypoint: ["/showcase/workload.sh"]
+    environment:
+      PGPASSWORD: showcase-only
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  locks:
+    build: ./demo/showcase
+    image: optischema-showcase-postgres:local
+    entrypoint: ["/showcase/locks.sh"]
+    environment:
+      PGPASSWORD: showcase-only
+      LOCK_HOLD_SECONDS: ${LOCK_HOLD_SECONDS:-600}
+      LOCK_PAUSE_SECONDS: ${LOCK_PAUSE_SECONDS:-45}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # One-off: tracks a query, adds an index, and leaves a finished Improvement report.
+  seed:
+    image: optischema-slim:showcase
+    environment:
+      DATABASE_URL: postgresql://postgres:showcase-only@postgres/optischema_showcase
+      DATABASE_PATH: /app/data/optischema.db
+      DEMO_APP_URL: http://app:8080
+      DEMO_DATABASE: optischema_showcase
+      DEMO_SEED_ONLY: "1"
+    volumes:
+      - showcase-history:/app/data
+    # Then run the Health scan once, so the Health page opens with results.
+    command:
+      - sh
+      - -c
+      - >-
+        python /app/demo/query_outcome.py &&
+        python -c "import httpx; httpx.post('http://app:8080/api/health/scan', timeout=60).raise_for_status(); print('Health scan saved.')"
+    restart: "no"
+    depends_on:
+      app:
+        condition: service_healthy
+
+volumes:
+  showcase-db:
+  showcase-history:

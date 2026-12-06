@@ -10,7 +10,11 @@ import httpx
 
 async def main():
     conn = await asyncpg.connect(os.environ["DATABASE_URL"])
-    if await conn.fetchval("SELECT current_database()") != "optischema_outcome_demo":
+    # Only ever run against a database created for a demo: the fixture creates and drops tables.
+    expected_db = os.environ.get("DEMO_DATABASE", "optischema_outcome_demo")
+    if expected_db not in ("optischema_outcome_demo", "optischema_showcase"):
+        raise RuntimeError("DEMO_DATABASE must name a demo database.")
+    if await conn.fetchval("SELECT current_database()") != expected_db:
         raise RuntimeError("This fixture requires the isolated outcome demo database.")
     seed_only = os.environ.get("DEMO_SEED_ONLY") == "1"
     if seed_only:

@@ -6,6 +6,14 @@ Every pull request adds its entry under **Unreleased**. A release moves those en
 
 ## [Unreleased]
 
+### Added
+
+- A showcase demo: `make showcase` starts PostgreSQL 18 with a seeded shop, six services of live traffic, four lock scenarios including a deadlock, schema problems for the Health page and a finished before/after report, so every page has data within minutes. [demo/showcase.md](demo/showcase.md) has a walkthrough to present it.
+
+### Fixed
+
+- The schema health scan waited forever when a table had a lock queued on it, for example an `ALTER TABLE` behind a long transaction. It now sizes tables from the catalog without locking them, gives up on a locked table after 1 second, and reports it as skipped. The unused-index scan uses the same timeout.
+
 ### Changed
 
 - The database load chart is driven by queries, like Amazon RDS Performance Insights. Slice average active sessions by wait event (`Lock:relation`, `IO:DataFileRead`, `CPU`), SQL, host, user, session type, application or database, as bars or lines. A Dimensions table below lists Top SQL, waits, hosts, users and more; selecting a row filters the chart. Top SQL shows calls/sec, rows/sec and ms/call from `pg_stat_statements` on PostgreSQL 14+. SQL text is stored only with literals removed. Load history recorded by v0.4.0-rc1 is not carried over. ([#69](https://github.com/arnab2001/Optischema-Slim/issues/69))

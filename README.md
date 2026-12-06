@@ -48,6 +48,7 @@ kubectl apply -k deploy/kubernetes
 - [Monitoring role script](scripts/monitoring-role.sql): create a least-privilege database role.
 - [Verify the server certificate](docs/connect-database.md#verify-the-server-certificate): use `sslmode=verify-full` with `sslrootcert`.
 - [Measure one PostgreSQL change](demo/query-outcome.md): the seeded fixtures and measured collection overhead.
+- [Showcase demo](demo/showcase.md): `make showcase` starts every feature with live data (traffic, lock chains, a deadlock, health findings, a finished report) and a walkthrough to present it.
 
 ## Requirements
 
