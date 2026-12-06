@@ -38,7 +38,9 @@ _SQL_TOKEN = re.compile(
     r'|(?P<quoted>"(?:""|[^"])*")'
     r"|(?P<string>(?<![\w$])[eEbBxXnN]?'(?:''|\\.|[^'\\])*(?:'|$))"
     r'|(?P<dollar>\$(?:[A-Za-z_]\w*)?\$)'
-    r'|(?P<number>(?<![\w$])(?:0[xX][0-9a-fA-F]+|\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?(?![\w$]))',
+    # Numbers, including PostgreSQL 16's 0o/0b prefixes and _ digit separators (1_000_000).
+    r'|(?P<number>(?<![\w$])(?:0[xX][0-9a-fA-F](?:_?[0-9a-fA-F])*|0[oO][0-7](?:_?[0-7])*|0[bB][01](?:_?[01])*'
+    r'|\d(?:_?\d)*(?:\.(?:\d(?:_?\d)*)?)?|\.\d(?:_?\d)*)(?:[eE][+-]?\d(?:_?\d)*)?(?![\w$]))',
     re.DOTALL,
 )
 

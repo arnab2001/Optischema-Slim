@@ -39,10 +39,10 @@ export function HypoPGHint({ installed = false }: { installed?: boolean }) {
             </li>
           )}
           <li>
-            As the database owner or an administrator, in the database you monitor:
+            As a superuser (on a managed service, its administrative role, such as <code className="wb-mono">rds_superuser</code>), in the database you monitor:
             <CopySql sql="CREATE EXTENSION hypopg;" />
           </li>
-          <li>Re-check the connection. Suggestions are then marked tested or ignored by the planner.</li>
+          <li>Re-check the connection. New analyses are tested against the planner; for a suggestion already shown as Not tested, choose <strong className="font-medium">Re-analyze</strong>.</li>
         </ol>
         <a href={HYPOPG_GUIDE} target="_blank" rel="noreferrer" className="wb-link mt-2 inline-flex items-center gap-1">
           Full guide, including managed services <ExternalLink className="size-3" aria-hidden="true" />

@@ -367,7 +367,7 @@ export default function LandingPage() {
             <ul className="space-y-3">
               <li className="flex items-center gap-2 text-slate-600">
                 <CheckCircle2 className="w-5 h-5 text-green-500" />
-                <span>Top SQL with calls/sec, rows/sec and latency per call</span>
+                <span>Top SQL with calls/sec, rows/sec and latency per call from pg_stat_statements</span>
               </li>
               <li className="flex items-center gap-2 text-slate-600">
                 <CheckCircle2 className="w-5 h-5 text-green-500" />
@@ -415,7 +415,7 @@ export default function LandingPage() {
               </li>
               <li className="flex items-center gap-2 text-slate-600">
                 <CheckCircle2 className="w-5 h-5 text-green-500" />
-                <span>Query, wait time and lock mode for every session</span>
+                <span>Query and transaction age for every session; lock mode and wait time for each waiter</span>
               </li>
               <li className="flex items-center gap-2 text-slate-600">
                 <CheckCircle2 className="w-5 h-5 text-green-500" />

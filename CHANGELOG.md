@@ -24,6 +24,7 @@ Pre-release. See where database time goes by query, see which session blocks whi
 
 ### Fixed
 
+- Load history now strips PostgreSQL 16 numeric literals written with `_` separators (`1_000_000`) or `0o`/`0b` prefixes, which were stored as typed.
 - The schema health scan waited forever when a table had a lock queued on it, for example an `ALTER TABLE` behind a long transaction. It now sizes tables from the catalog without locking them, runs each check with a 1-second lock timeout scoped to its own transaction (so it also holds behind PgBouncer in transaction mode), and reports a table it could not read as skipped. The unused-index scan uses the same timeout.
 
 ## [0.4.0-rc1] - 2026-12-05

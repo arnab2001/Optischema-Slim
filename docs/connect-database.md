@@ -158,7 +158,7 @@ Optional, recommended. [HypoPG](https://github.com/HypoPG/hypopg) creates hypoth
    | Azure Database for PostgreSQL | Allow `hypopg` in the `azure.extensions` server parameter |
    | Another managed service | Check the provider's list of supported extensions |
 
-2. Create the extension in the database you monitor, as its owner or an administrator:
+2. Create the extension in the database you monitor. HypoPG is not a trusted extension, so this needs a superuser, or on a managed service its administrative role (for example `rds_superuser` on Amazon RDS):
 
    ```sql
    CREATE EXTENSION hypopg;
@@ -166,7 +166,7 @@ Optional, recommended. [HypoPG](https://github.com/HypoPG/hypopg) creates hypoth
 
    Or run the [monitoring role script](#permissions) with `-v hypopg=on`.
 
-3. In OptiSchema, choose **Re-check** on the connection page. The **Index simulation** row turns green.
+3. In OptiSchema, choose **Re-check** on the connection page. The **Index simulation** row turns green, and new analyses are tested against the planner. A suggestion already shown as **Not tested** is cached for up to 15 minutes; choose **Re-analyze** on it to test it now.
 
 ## Permissions
 
