@@ -51,7 +51,7 @@ These manifests run one always-on OptiSchema instance next to your database, so 
 
 | Setting | Where | Default |
 |---|---|---|
-| Image tag | `images` in `kustomization.yaml` | `latest`. Pin a release, for example `0.3.0`, for an always-on install. |
+| Image tag | `images` in `kustomization.yaml` | `latest`. Pin a release, for example `0.4.0`, for an always-on install. |
 | Connection limit | Add `DB_POOL_MAX_SIZE` to `deployment.yaml` | `4` per backend process; allowed range 1–20. |
 | Sampling interval | `POLLING_INTERVAL` in `deployment.yaml` | `30` seconds |
 | History size | `pvc.yaml` | 1 GiB. Samples are kept for 14 days. |

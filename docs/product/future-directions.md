@@ -133,8 +133,8 @@ Everything on it must lead to an action: open the statement, track it, inspect t
 |---|---|---|---|
 | Short term | M2 (now), M3 | As planned: guides, feedback, always-on instance | — |
 | Short term | M4 | PR verdict | Feedback asks for it |
-| Mid term | M5: Load at a glance | `pg_stat_activity` sampler, database-load chart by wait type, top statements by load, per-query wait profile in tracking reports, connection saturation | Sampler, chart and top statements by load (sliced by wait, SQL, user, host, application, database) shipped in v0.4.0-rc1 and rc2; per-query wait profile and connection saturation remain ([#67](https://github.com/arnab2001/Optischema-Slim/issues/67)) |
-| Mid term | M6: Locks and blocking | Live blocking tree, blocking history, copyable cancel/terminate, migration lock warnings | Live lock tree, blocking graph and copyable cancel/terminate shipped in v0.4.0-rc2; blocking history and migration lock warnings remain |
+| Mid term | M5: Load at a glance | `pg_stat_activity` sampler, database-load chart by wait type, top statements by load, per-query wait profile in tracking reports, connection saturation | Sampler, chart and top statements by load (sliced by wait, SQL, user, host, application, database) shipped in v0.4.0; per-query wait profile and connection saturation remain ([#67](https://github.com/arnab2001/Optischema-Slim/issues/67)) |
+| Mid term | M6: Locks and blocking | Live blocking tree, blocking history, copyable cancel/terminate, migration lock warnings | Live lock tree, blocking graph and copyable cancel/terminate shipped in v0.4.0; blocking history and migration lock warnings remain |
 | Long term | M7: Fit existing backends | OTLP export of events, Grafana and SigNoz dashboard JSON, deep links | Users report which backend they run |
 | Long term | M8: Read history from one backend | One read adapter, imported history labelled as its own evidence | A user with that backend asks for it |
 | Only on request | — | PgBouncer integration, Grafana app plugin, CloudNativePG replica separation, RDS IAM auth | A concrete request |

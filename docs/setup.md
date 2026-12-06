@@ -61,8 +61,8 @@ Each release publishes `ghcr.io/arnab2001/optischema-slim` for amd64 and arm64:
 | Tag | Points to |
 |---|---|
 | `latest` | The newest stable release |
-| `0.3.0`, for example | That release. Pin a version for an always-on install. |
-| `0.3.0-rc1`, for example | A release candidate. Never tagged `latest`. |
+| `0.4.0`, for example | That release. Pin a version for an always-on install. |
+| `0.4.0-rc2`, for example | A release candidate. Never tagged `latest`. |
 
 To build the image from a checkout instead, run `docker build -t optischema-slim .` and use `optischema-slim` wherever these guides show the `ghcr.io` image.
 
