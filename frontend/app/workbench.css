@@ -360,3 +360,39 @@ details[open] > .wb-chart-summary svg { transform: rotate(180deg); }
 .sql-comment { color: var(--wb-faint); font-style: italic; }
 .dark .sql-string { color: #d9b38c; }
 .dark .sql-number { color: #b9a4ec; }
+
+/* ---------- Locks network graph ---------- */
+.wb-lock-edge {
+  transition: opacity 180ms ease, stroke-width 150ms ease;
+}
+.wb-lock-node {
+  transition: opacity 180ms ease;
+}
+.wb-lock-node-ring {
+  transition: transform 180ms cubic-bezier(.2,.8,.2,1), stroke-width 150ms ease, filter 180ms ease;
+}
+.wb-lock-node:hover .wb-lock-node-ring {
+  transform: scale(1.06);
+}
+.wb-lock-flow {
+  stroke-dasharray: 4 10;
+  animation: wb-lock-flow 1.4s linear infinite;
+}
+.wb-lock-flow-fast {
+  stroke-dasharray: 5 8;
+  animation: wb-lock-flow 0.85s linear infinite;
+}
+.wb-lock-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: wb-lock-pulse 2.6s cubic-bezier(.2,.6,.3,1) infinite;
+}
+@keyframes wb-lock-flow {
+  from { stroke-dashoffset: 28; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes wb-lock-pulse {
+  0% { opacity: .55; transform: scale(1); }
+  70% { opacity: 0; transform: scale(1.34); }
+  100% { opacity: 0; transform: scale(1.34); }
+}
