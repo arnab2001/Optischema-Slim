@@ -6,6 +6,36 @@ Every pull request adds its entry under **Unreleased**. A release moves those en
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-06
+
+See where database time goes and which session is blocking the rest, on any PostgreSQL 14 or later server, without an agent. This release combines the [0.4.0-rc1](#040-rc1---2026-12-05) and [0.4.0-rc2](#040-rc2---2026-12-06) pre-releases; their sections below describe each change in detail.
+
+**Upgrading from 0.3.0:** no action is needed. OptiSchema now holds 1 to 4 connections instead of 2 to 10; set `DB_POOL_MAX_SIZE` if you want more. Behind PgBouncer or RDS Proxy in transaction mode, set `DB_POOLER=transaction`.
+
+### Added
+
+- **Database load by query**, like Amazon RDS Performance Insights: average active sessions over time, sliced by wait event, SQL, user, host, application, database or session type, with a Top SQL table showing calls/sec, rows/sec and latency per call. Samples every 10 seconds, keeps 7 days, and stores SQL only with literals removed. ([#38](https://github.com/arnab2001/Optischema-Slim/issues/38), [#69](https://github.com/arnab2001/Optischema-Slim/issues/69))
+- **Lock tree and blocking graph**: which session blocks which, drawn as a network with root blockers as hubs, idle-in-transaction blockers in amber and deadlock cycles in red, plus the nested lock tree with lock modes and wait times. Cancel and terminate SQL can be copied; OptiSchema never runs it. ([#65](https://github.com/arnab2001/Optischema-Slim/issues/65), [#70](https://github.com/arnab2001/Optischema-Slim/issues/70))
+- **Showcase demo**: `make showcase` starts a seeded shop database with live traffic, lock chains, a deadlock, Health findings and a finished before/after report, with a [walkthrough](demo/showcase.md).
+- Works through **PgBouncer and RDS Proxy** with `DB_POOLER=transaction`, and the pool is configurable with `DB_POOL_MIN_SIZE`, `DB_POOL_MAX_SIZE` and `DB_POOL_MAX_IDLE_SECONDS`. ([#37](https://github.com/arnab2001/Optischema-Slim/issues/37))
+- A **HypoPG** hint where it is missing, with install steps and an [Enable HypoPG](docs/connect-database.md#enable-hypopg) guide.
+- **Locked, hash-verified dependencies** and base images pinned by digest. ([#36](https://github.com/arnab2001/Optischema-Slim/issues/36))
+- This changelog.
+
+### Changed
+
+- OptiSchema holds fewer connections on your database: 1 to 4 instead of 2 to 10. ([#37](https://github.com/arnab2001/Optischema-Slim/issues/37))
+- One logo everywhere, and a landing page that describes what ships today.
+
+### Fixed
+
+- The schema health scan no longer waits behind a lock queued on a table; it skips that table and says so.
+- Load history strips PostgreSQL 16 numeric literals written with `_` separators or `0o`/`0b` prefixes.
+
+### Removed
+
+- The waitlist form and its hardcoded Supabase key from the landing page.
+
 ## [0.4.0-rc2] - 2026-12-06
 
 Pre-release. See where database time goes by query, see which session blocks which, and demo it all with live data.
@@ -109,7 +139,8 @@ Track the outcome of one PostgreSQL change.
 
 - First tagged release.
 
-[Unreleased]: https://github.com/arnab2001/Optischema-Slim/compare/v0.4.0-rc2...HEAD
+[Unreleased]: https://github.com/arnab2001/Optischema-Slim/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/arnab2001/Optischema-Slim/compare/v0.3.0...v0.4.0
 [0.4.0-rc2]: https://github.com/arnab2001/Optischema-Slim/compare/v0.4.0-rc1...v0.4.0-rc2
 [0.4.0-rc1]: https://github.com/arnab2001/Optischema-Slim/compare/v0.3.0...v0.4.0-rc1
 [0.3.0]: https://github.com/arnab2001/Optischema-Slim/compare/v0.2.0...v0.3.0

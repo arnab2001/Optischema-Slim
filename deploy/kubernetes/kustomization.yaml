@@ -8,7 +8,7 @@ resources:
   - pvc.yaml
   - deployment.yaml
   - service.yaml
-# Pin a release for an always-on install, for example newTag: "0.3.0".
+# Pin a release for an always-on install, for example newTag: "0.4.0".
 images:
   - name: ghcr.io/arnab2001/optischema-slim
     newTag: latest
