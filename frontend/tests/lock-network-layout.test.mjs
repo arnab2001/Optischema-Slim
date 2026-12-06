@@ -7,7 +7,7 @@ const { outputFiles } = await build({
   entryPoints: [new URL("../components/locks/lock-network-layout.ts", import.meta.url).pathname],
   bundle: true, write: false, format: "esm", platform: "neutral", logLevel: "silent",
 });
-const { layoutLockNetwork } = await import("data:text/javascript;base64," + Buffer.from(outputFiles[0].text).toString("base64"));
+const { layoutLockNetwork, connectedComponents, relatedChain, stepNetworkPhysics } = await import("data:text/javascript;base64," + Buffer.from(outputFiles[0].text).toString("base64"));
 
 const node = (pid, extra = {}) => ({ pid, root: false, unknown: false, in_cycle: false, blocks: 0, blocked_total: 0, ...extra });
 const edge = (from, to, in_cycle = false) => ({ from, to, in_cycle, mode: null, locktype: null, target: null });
@@ -66,4 +66,31 @@ test("cycles and 400 sessions lay out without overlap in reasonable time", () =>
   const big = layoutLockNetwork({ nodes, edges: nodes.slice(1).map(n => edge(0, n.pid)) });
   assert.equal(big.positions.size, 400);
   assert.ok(performance.now() - start < 3000);
+});
+
+test("connectedComponents and relatedChain trace full multi-hop chains", () => {
+  const chains = connectedComponents(hub);
+  assert.equal(chains.length, 2);
+  assert.equal(chains[0].pids.size, 5);
+  assert.equal(chains[1].pids.size, 2);
+
+  // Focusing a leaf session (pid 3) includes upstream root (pid 1) and intermediate (pid 2)
+  const rel = relatedChain(hub, 3);
+  assert.deepEqual([...rel.upstream].sort((a, b) => a - b), [1, 2]);
+  assert.equal(rel.downstream.length, 0);
+  assert.ok(rel.nodes.has(1) && rel.nodes.has(2) && rel.nodes.has(3));
+  assert.ok(rel.edges.has("1:2") && rel.edges.has("2:3"));
+});
+
+test("stepNetworkPhysics settles smoothly and pulls connected neighbors when dragged", () => {
+  const layout = layoutLockNetwork(hub);
+  const bodies = new Map([...layout.positions].map(([pid, p]) => [pid, { x: p.x, y: p.y, vx: 0, vy: 0 }]));
+  const dragged = bodies.get(2);
+  dragged.x += 120;
+  const pinned = new Map([[2, { x: dragged.x, y: dragged.y }]]);
+  const beforeLeaf = bodies.get(3).x;
+  for (let i = 0; i < 12; i++) {
+    stepNetworkPhysics(hub, bodies, layout.positions, pinned, layout.radius, 2);
+  }
+  assert.ok(bodies.get(3).x > beforeLeaf, "connected leaf should flex toward dragged blocker");
 });

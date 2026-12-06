@@ -144,3 +144,238 @@ export function layoutLockNetwork(graph: LockGraphData, previous?: Map<number, P
   }
   return best;
 }
+
+export type LockChain = {
+  id: number;
+  pids: Set<number>;
+  rootPids: number[];
+  label: string;
+  blockedCount: number;
+  inCycle: boolean;
+  maxWaitSeconds: number;
+};
+
+/**
+ * Group nodes into independent blocking chains so the UI can jump to or highlight
+ * individual chains without losing context on multi-root lock snapshots.
+ */
+export function connectedComponents(graph: LockGraphData): LockChain[] {
+  const byPid = new Map(graph.nodes.map(n => [n.pid, n]));
+  const adj = new Map(graph.nodes.map(n => [n.pid, [] as number[]]));
+  for (const e of graph.edges) {
+    adj.get(e.from)?.push(e.to);
+    adj.get(e.to)?.push(e.from);
+  }
+  const seen = new Set<number>();
+  const chains: LockChain[] = [];
+  for (const start of graph.nodes) {
+    if (seen.has(start.pid)) continue;
+    const members: number[] = [start.pid];
+    seen.add(start.pid);
+    for (let i = 0; i < members.length; i++) {
+      for (const next of adj.get(members[i]) ?? []) {
+        if (!seen.has(next)) {
+          seen.add(next);
+          members.push(next);
+        }
+      }
+    }
+    const nodes = members.map(pid => byPid.get(pid)!).filter(Boolean);
+    const roots = nodes.filter(n => n.root).sort((a, b) => b.blocked_total - a.blocked_total || a.pid - b.pid);
+    const inCycle = nodes.some(n => n.in_cycle);
+    const lead = roots[0] ?? nodes.slice().sort((a, b) => b.blocked_total - a.blocked_total || a.pid - b.pid)[0];
+    const maxWaitSeconds = nodes.reduce((m, n) => Math.max(m, n.waiting_seconds ?? 0), 0);
+    const blockedCount = Math.max(
+      roots.reduce((sum, r) => sum + r.blocked_total, 0),
+      nodes.filter(n => !n.root).length,
+    );
+    const who = lead?.unknown
+      ? (lead.pid === 0 ? "prepared tx" : "hidden role")
+      : (lead?.application_name || lead?.usename || `pid ${lead?.pid ?? start.pid}`);
+    const label = inCycle
+      ? `Deadlock · ${nodes.filter(n => n.in_cycle).slice(0, 2).map(n => n.pid).join(" ⇄ ")}`
+      : `${who.length > 16 ? who.slice(0, 15) + "…" : who} · ${lead?.pid ?? start.pid}`;
+    chains.push({
+      id: Math.min(...members),
+      pids: new Set(members),
+      rootPids: roots.map(r => r.pid),
+      label,
+      blockedCount,
+      inCycle,
+      maxWaitSeconds,
+    });
+  }
+  return chains.sort((a, b) =>
+    Number(b.inCycle) - Number(a.inCycle)
+    || b.blockedCount - a.blockedCount
+    || b.pids.size - a.pids.size
+    || a.id - b.id
+  );
+}
+
+/**
+ * Trace the full upstream (blockers) and downstream (waiters) causal chain from a session,
+ * so hovering or selecting any waiter also illuminates the root blocker holding it.
+ */
+export function relatedChain(graph: LockGraphData, seedPid: number) {
+  const incoming = new Map<number, number[]>();
+  const outgoing = new Map<number, number[]>();
+  for (const n of graph.nodes) {
+    incoming.set(n.pid, []);
+    outgoing.set(n.pid, []);
+  }
+  for (const e of graph.edges) {
+    outgoing.get(e.from)?.push(e.to);
+    incoming.get(e.to)?.push(e.from);
+  }
+  const upstream: number[] = [];
+  const downstream: number[] = [];
+  const upSeen = new Set<number>([seedPid]);
+  const downSeen = new Set<number>([seedPid]);
+
+  const upQueue = [seedPid];
+  for (let i = 0; i < upQueue.length; i++) {
+    for (const blocker of incoming.get(upQueue[i]) ?? []) {
+      if (!upSeen.has(blocker)) {
+        upSeen.add(blocker);
+        upstream.push(blocker);
+        upQueue.push(blocker);
+      }
+    }
+  }
+  const downQueue = [seedPid];
+  for (let i = 0; i < downQueue.length; i++) {
+    for (const waiter of outgoing.get(downQueue[i]) ?? []) {
+      if (!downSeen.has(waiter)) {
+        downSeen.add(waiter);
+        downstream.push(waiter);
+        downQueue.push(waiter);
+      }
+    }
+  }
+  const nodes = new Set<number>([seedPid, ...upstream, ...downstream]);
+  const edges = new Set<string>();
+  for (const e of graph.edges) {
+    if (nodes.has(e.from) && nodes.has(e.to)) {
+      edges.add(`${e.from}:${e.to}`);
+    }
+  }
+  return { nodes, edges, upstream, downstream };
+}
+
+export type SimBody = { x: number; y: number; vx: number; vy: number };
+
+/**
+ * Advance one spring-physics tick so dragged sessions tug connected neighbors fluidly,
+ * circles never overlap, and fresh snapshots settle smoothly into place.
+ */
+export function stepNetworkPhysics(
+  graph: LockGraphData,
+  bodies: Map<number, SimBody>,
+  targets: Map<number, Point>,
+  pinned: Map<number, Point>,
+  radius: Map<number, number>,
+  draggedPid: number | null,
+): number {
+  const nodes = graph.nodes;
+  const n = nodes.length;
+  if (!n) return 0;
+
+  const anchorScale = draggedPid !== null ? 0.04 : 0.11;
+  const edgePull = draggedPid !== null ? 0.085 : 0.035;
+  const damping = 0.76;
+
+  // 1. Anchor pull toward deterministic layout target
+  for (const node of nodes) {
+    const pid = node.pid;
+    const body = bodies.get(pid);
+    if (!body) continue;
+    const pin = pinned.get(pid);
+    if (pin || pid === draggedPid) {
+      if (pin) { body.x = pin.x; body.y = pin.y; }
+      body.vx = 0;
+      body.vy = 0;
+      continue;
+    }
+    const target = targets.get(pid);
+    if (target) {
+      body.vx += (target.x - body.x) * anchorScale;
+      body.vy += (target.y - body.y) * anchorScale;
+    }
+  }
+
+  // 2. Elastic edge coupling relative to the resting target distance
+  for (const e of graph.edges) {
+    const a = bodies.get(e.from);
+    const b = bodies.get(e.to);
+    if (!a || !b) continue;
+    const ta = targets.get(e.from);
+    const tb = targets.get(e.to);
+    const ra = radius.get(e.from) ?? 18;
+    const rb = radius.get(e.to) ?? 18;
+    const rest = ta && tb ? Math.max(ra + rb + 56, Math.hypot(tb.x - ta.x, tb.y - ta.y)) : ra + rb + 95;
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const d = Math.max(1, Math.hypot(dx, dy));
+    const stretch = (d - rest) * edgePull;
+    const fx = (dx / d) * stretch;
+    const fy = (dy / d) * stretch;
+    if (e.from !== draggedPid && !pinned.has(e.from)) { a.vx += fx; a.vy += fy; }
+    if (e.to !== draggedPid && !pinned.has(e.to)) { b.vx -= fx; b.vy -= fy; }
+  }
+
+  // 3. Soft collision avoidance so dragged/settling nodes part smoothly instead of overlapping
+  if (n <= 120) {
+    for (let i = 0; i < n; i++) {
+      const pi = nodes[i].pid;
+      const bi = bodies.get(pi);
+      if (!bi) continue;
+      const ri = radius.get(pi) ?? 18;
+      for (let j = i + 1; j < n; j++) {
+        const pj = nodes[j].pid;
+        const bj = bodies.get(pj);
+        if (!bj) continue;
+        const rj = radius.get(pj) ?? 18;
+        let dx = bi.x - bj.x;
+        let dy = bi.y - bj.y;
+        let d = Math.hypot(dx, dy);
+        const minGap = ri + rj + 34;
+        if (d >= minGap) continue;
+        if (d < 0.01) { dx = 0.5; dy = 0.5; d = Math.SQRT1_2; }
+        const push = (minGap - d) * 0.22;
+        const fx = (dx / d) * push;
+        const fy = (dy / d) * push;
+        const iFixed = pi === draggedPid || pinned.has(pi);
+        const jFixed = pj === draggedPid || pinned.has(pj);
+        if (!iFixed && !jFixed) {
+          bi.vx += fx * 0.5; bi.vy += fy * 0.5;
+          bj.vx -= fx * 0.5; bj.vy -= fy * 0.5;
+        } else if (!iFixed) {
+          bi.vx += fx; bi.vy += fy;
+        } else if (!jFixed) {
+          bj.vx -= fx; bj.vy -= fy;
+        }
+      }
+    }
+  }
+
+  // 4. Integrate with damping and return max speed so the caller can sleep when settled
+  let maxSpeed = 0;
+  for (const node of nodes) {
+    const pid = node.pid;
+    if (pid === draggedPid || pinned.has(pid)) continue;
+    const body = bodies.get(pid);
+    if (!body) continue;
+    body.vx *= damping;
+    body.vy *= damping;
+    const speed = Math.hypot(body.vx, body.vy);
+    if (speed > 26) {
+      body.vx = (body.vx / speed) * 26;
+      body.vy = (body.vy / speed) * 26;
+    }
+    body.x += body.vx;
+    body.y += body.vy;
+    if (speed > maxSpeed) maxSpeed = speed;
+  }
+  return maxSpeed;
+}

@@ -32,7 +32,17 @@ function HiddenBlocker({node}: {node: LockSession}) {
   </div>;
 }
 
-function Session({node, root = false, depth = 0}: {node: LockSession; root?: boolean; depth?: number}) {
+function Session({
+  node,
+  root = false,
+  depth = 0,
+  onFocusInGraph,
+}: {
+  node: LockSession;
+  root?: boolean;
+  depth?: number;
+  onFocusInGraph?: (pid: number) => void;
+}) {
   const idle = node.state === "idle in transaction";
   const lockTarget = node.relation || (node.transactionid ? `transaction ${node.transactionid}` : node.virtualxid ? `virtual transaction ${node.virtualxid}` : node.locktype || "lock");
   const children = node.children.length > 0 && <ul className={`mt-3 min-w-0 space-y-3 border-l border-[var(--wb-border)] ${depth < 6 ? "ml-1 pl-2 sm:ml-2 sm:pl-4" : "pl-1"}`}>
@@ -60,6 +70,7 @@ function Session({node, root = false, depth = 0}: {node: LockSession; root?: boo
     {node.expanded_elsewhere && <p className="wb-faint mt-1 text-xs">Subtree expanded elsewhere.</p>}
     {!!node.deeper_waiting && <p className="wb-muted mt-2 text-xs">{node.deeper_waiting} more sessions waiting further down this chain.</p>}
     {root && <div className="mt-3 flex flex-wrap items-center gap-2">
+      {onFocusInGraph && <button type="button" className="wb-control" onClick={() => onFocusInGraph(node.pid)}>Focus in graph</button>}
       <button type="button" className="wb-control" title="OptiSchema does not run these." onClick={() => void copyCommand(node.pid, "cancel")}>Copy cancel</button>
       <button type="button" className="wb-control" title="OptiSchema does not run these." onClick={() => void copyCommand(node.pid, "terminate")}>Copy terminate</button>
       <span className="wb-faint text-xs">OptiSchema does not run these.</span>
@@ -73,10 +84,15 @@ export default function LocksPage() {
   const [live, setLive] = useState(true);
   const {data, error, updatedAt, connected} = useLockTree(!live);
   const [now, setNow] = useState(Date.now());
+  const [focusRequest, setFocusRequest] = useState<{ pid: number; seq: number } | null>(null);
   useEffect(() => {
     const timer = setInterval(() => { if (!document.hidden) setNow(Date.now()); }, 1000);
     return () => clearInterval(timer);
   }, []);
+  const focusInGraph = (pid: number) => {
+    setFocusRequest(current => ({ pid, seq: (current?.seq ?? 0) + 1 }));
+    document.getElementById("lock-graph")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  };
   return <div className="min-w-0 space-y-4">
     <header className="flex flex-wrap items-start justify-between gap-3">
       <div><h1 className="wb-title">Locks</h1><p className="wb-muted mt-1 text-sm">Which session blocks which. Read-only snapshot.</p></div>
@@ -88,7 +104,16 @@ export default function LocksPage() {
     <dl className="wb-surface grid grid-cols-3 divide-x divide-[var(--wb-border)]">
       {[["Blocked sessions", data?.summary.blocked_sessions], ["Root blockers", data?.summary.root_blockers],
         ["Longest wait", data ? duration(data.summary.longest_wait_seconds) : undefined]].map(([label, value]) => <div key={label} className="min-w-0 px-2 py-3 sm:px-4">
-          <dt className="wb-eyebrow">{label}</dt><dd className="mt-1 font-mono text-lg font-medium tabular-nums">{value ?? "—"}</dd>
+          <dt className="wb-eyebrow">{label}</dt>
+          <dd className="mt-1 flex flex-wrap items-baseline gap-2 font-mono text-lg font-medium tabular-nums">
+            <span>{value ?? "—"}</span>
+            {label === "Root blockers" && !!data?.summary.idle_in_transaction_roots && (
+              <span className="wb-pill font-sans" data-tone="heat">{data.summary.idle_in_transaction_roots} idle in tx</span>
+            )}
+            {label === "Root blockers" && !!data?.cycles.length && (
+              <span className="wb-pill font-sans" data-tone="negative">{data.cycles.length} deadlock</span>
+            )}
+          </dd>
         </div>)}
     </dl>
     {data?.reads_all_sessions === false && <p className="wb-muted text-xs" role="status">Sessions of other roles are hidden. Grant pg_read_all_stats (included in pg_monitor). {" "}
@@ -96,8 +121,8 @@ export default function LocksPage() {
     {!connected || error || !data ? <p role="status" className="wb-surface wb-muted p-6 text-sm">{!connected ? "Connect a database to view its lock tree." : error || (live ? "Loading lock snapshot…" : "Resume to load a lock snapshot.")}</p>
       : data.summary.blocked_sessions === 0 ? <div className="wb-surface p-6 text-center"><h2 className="text-sm font-semibold">No sessions are blocked</h2>
         <p className="wb-muted mt-2 text-sm">When a session waits for a lock held by another, the chain appears here.</p></div>
-      : <div className="min-w-0 space-y-3"><LockGraph graph={data.graph} />
-        <h2 className="text-sm font-semibold">Details</h2>{data.roots.map(root => <article key={root.pid} aria-label={`Root blocker pid ${root.pid}`} className="wb-surface min-w-0 p-3 sm:p-4"><Session node={root} root /></article>)}
+      : <div className="min-w-0 space-y-3"><LockGraph graph={data.graph} focusRequest={focusRequest} />
+        <h2 className="text-sm font-semibold">Details</h2>{data.roots.map(root => <article key={root.pid} aria-label={`Root blocker pid ${root.pid}`} className="wb-surface min-w-0 p-3 sm:p-4"><Session node={root} root onFocusInGraph={focusInGraph} /></article>)}
         {data.roots.length === 0 && <p className="wb-muted text-sm">Blocking sessions are unavailable in this snapshot.</p>}</div>}
   </div>;
 }
