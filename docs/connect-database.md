@@ -10,7 +10,7 @@ OptiSchema reads statistics from one PostgreSQL database at a time. This guide c
 | PostgreSQL 14 or later | Tracking a query's outcome | Tracking needs `pg_stat_statements` 1.9. The Monitor works on PostgreSQL 12 and later. |
 | `pg_read_all_stats` (or `pg_monitor`) | Seeing every role's queries | Without it, other roles' statements are counted but their SQL is hidden. |
 | `EXECUTE` on `pg_control_system()` | Tracking | Lets OptiSchema confirm it is still talking to the same database. |
-| `hypopg` extension | Optional index simulation | Without it, suggested indexes are shown as not tested. |
+| `hypopg` extension | Optional index simulation | Without it, suggested indexes are shown as not tested. See [Enable HypoPG](#enable-hypopg). |
 
 ## Choose the address
 
@@ -142,6 +142,31 @@ CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
 ```
 
 The readiness checklist shows the exact command for your server and an **Enable** button when your role is allowed to run it.
+
+## Enable HypoPG
+
+Optional, recommended. [HypoPG](https://github.com/HypoPG/hypopg) creates hypothetical indexes: the planner sees them, but nothing is built. OptiSchema uses it to test a suggested index with `EXPLAIN` before you create it, and labels the suggestion **Planner uses it** or **Planner ignores it**. Without HypoPG, suggestions are labelled **Not tested**. Hypothetical indexes exist only in OptiSchema's session: they take no locks, write nothing to disk, and need no restart.
+
+1. Install the package on the server:
+
+   | Where PostgreSQL runs | Install |
+   |---|---|
+   | Debian or Ubuntu (PGDG packages) | `sudo apt install postgresql-18-hypopg`, with your major version |
+   | RHEL or Fedora (PGDG packages) | `sudo dnf install hypopg_18`, with your major version |
+   | Docker, from the `postgres` image | Add `RUN apt-get update && apt-get install -y postgresql-$PG_MAJOR-hypopg` to your Dockerfile, as [demo/showcase/Dockerfile](../demo/showcase/Dockerfile) does |
+   | Amazon RDS for PostgreSQL | Included in 13.11, 14.8, 15.3 and later ([announcement](https://aws.amazon.com/about-aws/whats-new/2023/06/amazon-rds-postgresql-hypopg-hypothetical-indexes)) |
+   | Azure Database for PostgreSQL | Allow `hypopg` in the `azure.extensions` server parameter |
+   | Another managed service | Check the provider's list of supported extensions |
+
+2. Create the extension in the database you monitor. HypoPG is not a trusted extension, so this needs a superuser, or on a managed service its administrative role (for example `rds_superuser` on Amazon RDS):
+
+   ```sql
+   CREATE EXTENSION hypopg;
+   ```
+
+   Or run the [monitoring role script](#permissions) with `-v hypopg=on`.
+
+3. In OptiSchema, choose **Re-check** on the connection page. The **Index simulation** row turns green, and new analyses are tested against the planner. A suggestion already shown as **Not tested** is cached for up to 15 minutes; choose **Re-analyze** on it to test it now.
 
 ## Permissions
 

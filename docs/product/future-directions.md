@@ -133,8 +133,8 @@ Everything on it must lead to an action: open the statement, track it, inspect t
 |---|---|---|---|
 | Short term | M2 (now), M3 | As planned: guides, feedback, always-on instance | — |
 | Short term | M4 | PR verdict | Feedback asks for it |
-| Mid term | M5: Load at a glance | `pg_stat_activity` sampler, database-load chart by wait type, top statements by load, per-query wait profile in tracking reports, connection saturation | M3 shipped; overhead measured on the demo |
-| Mid term | M6: Locks and blocking | Live blocking tree, blocking history, copyable cancel/terminate, migration lock warnings | M5 sampler in place |
+| Mid term | M5: Load at a glance | `pg_stat_activity` sampler, database-load chart by wait type, top statements by load, per-query wait profile in tracking reports, connection saturation | Sampler, chart and top statements by load (sliced by wait, SQL, user, host, application, database) shipped in v0.4.0-rc1 and rc2; per-query wait profile and connection saturation remain ([#67](https://github.com/arnab2001/Optischema-Slim/issues/67)) |
+| Mid term | M6: Locks and blocking | Live blocking tree, blocking history, copyable cancel/terminate, migration lock warnings | Live lock tree, blocking graph and copyable cancel/terminate shipped in v0.4.0-rc2; blocking history and migration lock warnings remain |
 | Long term | M7: Fit existing backends | OTLP export of events, Grafana and SigNoz dashboard JSON, deep links | Users report which backend they run |
 | Long term | M8: Read history from one backend | One read adapter, imported history labelled as its own evidence | A user with that backend asks for it |
 | Only on request | — | PgBouncer integration, Grafana app plugin, CloudNativePG replica separation, RDS IAM auth | A concrete request |
@@ -146,7 +146,7 @@ M5 and M6 could swap with M4 if feedback says the at-a-glance view matters more 
 1. ~~Is 1-second sampling of `pg_stat_activity` cheap enough on a busy server with hundreds of connections?~~ Measured for v0.4.0-rc1 on PostgreSQL 18.7 with 309 backends (50 active): the sampler query takes 0.27 ms on the server and 1.2 ms median round trip (p95 1.8 ms). v0.4.0-rc1 samples every 10 seconds by default (`LOAD_SAMPLE_INTERVAL`); 1 second would also be cheap.
 2. How long should load history be kept in SQLite, and at what resolution? v0.4.0-rc1 keeps raw 10-second samples for 7 days; revisit if users want longer windows.
 3. Should the at-a-glance page become the default landing screen for SREs, with the Monitor for developers?
-4. Is a write role for cancel/terminate acceptable to users at all, or should it stay copy-only?
+4. Is a write role for cancel/terminate acceptable to users at all, or should it stay copy-only? v0.4.0-rc2 keeps them copy-only.
 
 ## Sources
 

@@ -9,6 +9,7 @@ import { SqlCode } from "@/components/ui/sql-code";
 import { exactMs, formatCount, formatDuration } from "@/lib/format";
 import { PlanNode } from "./plan-node";
 import { VerificationCard } from "./verification-card";
+import { HypoPGHint } from "@/components/hypopg-hint";
 import { useCartStore } from "@/store/cartStore";
 
 interface QueryMetric {
@@ -475,6 +476,11 @@ export function InspectorSheet({ query, isOpen, onClose, shareUrl, onCloseFocus 
                                             {analysisResult.analysis_type}
                                         </span>
                                     </div>
+                                    {analysisResult.verification_status === "unverified" && (
+                                        <div className="mb-3 rounded-md border border-[var(--wb-border)] bg-[var(--wb-surface)] p-3">
+                                            <HypoPGHint />
+                                        </div>
+                                    )}
 
                                     <p className="text-sm text-[var(--wb-text)]">
                                         {analysisResult.suggestion?.reasoning}

@@ -7,6 +7,10 @@ from services import load_sampler as load
     ("select $$secret$$, $tag$private$tag$, '1'::int", "select ?, ?, ?::int"),
     ("select * from t1 where id IN (1, 2, 3)", "select * from t1 where id IN (?)"),
     ("select * from t1 where id in ($1, $2)", "select * from t1 where id in (?)"),
+    # PostgreSQL 16 literal forms: digit separators and octal/binary prefixes.
+    ("select 1_234_567_890, 1_000.000_1, 1e1_0", "select ?, ?, ?"),
+    ("select 0x1F_FF, 0o17, 0b1010_0101, 0XAB", "select ?, ?, ?, ?"),
+    ("select x1_2, t_1 from t1_2 where c = 5.", "select x1_2, t_1 from t1_2 where c = ?"),
 ])
 def test_normalize(sql, expected):
     assert load.normalize_sql(sql) == expected
