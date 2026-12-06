@@ -50,4 +50,4 @@ jobs:
         run: npm ci --legacy-peer-deps
       - name: Test the graph layout
         working-directory: frontend
-        run: node --test tests/lock-graph-layout.test.mjs
+        run: node --test tests/lock-graph-layout.test.mjs tests/lock-network-layout.test.mjs
