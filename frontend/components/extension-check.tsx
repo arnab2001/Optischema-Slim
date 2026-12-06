@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { useConnectionStore } from "@/store/connectionStore";
 import { RoleList, useSwitchDatabase } from "@/components/data-coverage";
 import { CopySql } from "@/components/ui/copy-sql";
+import { HypoPGHint } from "@/components/hypopg-hint";
 import { formatShare } from "@/lib/format";
 import type { Visibility } from "@/lib/visibility";
 
@@ -235,10 +236,10 @@ export function ExtensionCheck({ onBack }: { onBack?: () => void }) {
               {active(hypo)
                 ? <>Can test an index with <code className="wb-mono">hypopg</code> before you create it.</>
                 : <>
-                  Without it, suggested indexes are shown unverified instead of tested against the planner.
-                  {hypo && !hypo.available && <> The <code className="wb-mono">hypopg</code> package is not installed on this server. It needs no restart and reads no table data.</>}
+                  {hypo && !hypo.available && <p>The <code className="wb-mono">hypopg</code> package is not installed on this server.</p>}
                   {enableButton(hypo)}
                   {hypoSql && <CopySql sql={hypoSql} />}
+                  <div className="mt-1.5"><HypoPGHint installed={!!hypo?.available} /></div>
                 </>}
             </Row>
           </ul>

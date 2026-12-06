@@ -1,7 +1,7 @@
 # OptiSchema: proposed product roadmap
 
 **Date:** December 2, 2026
-**Updated:** December 5, 2026
+**Updated:** December 6, 2026
 **Status:** Product direction agreed. The first release is scoped to one maintainer working in spare time.
 **Baseline:** Local checkout at `a945676`, inspected on December 2, 2026.
 
@@ -28,9 +28,10 @@ Decided on December 4, 2026, after v0.2.0 closed the first milestone. There are 
 | M2: Make v0.2.0 easy to try and ask for feedback | Setup and connection guides, an accurate landing page, a feedback form, small known defects fixed. Tracked in [#19](https://github.com/arnab2001/Optischema-Slim/issues/19). | Shipped with the v0.2.0 docs on 2026-12-04; usability check [#11](https://github.com/arnab2001/Optischema-Slim/issues/11) is still open. |
 | M3: Keep collecting without a laptop | A published image and Kubernetes manifests for one always-on instance next to any reachable PostgreSQL (in-cluster, CloudNativePG or RDS), a monitoring-role script and certificate verification. Tracked in [#29](https://github.com/arnab2001/Optischema-Slim/issues/29). | Shipped in v0.3.0 on 2026-12-05. |
 | v0.4.0-rc1: Safer to leave running | Database load at a glance (the M5 sampler and chart), a 1–4 connection pool that works through PgBouncer and RDS Proxy, and builds from locked, hash-verified dependencies. Tracked in [#39](https://github.com/arnab2001/Optischema-Slim/issues/39). | Release candidate on 2026-12-05. |
+| v0.4.0-rc2: See load and locks | Database load sliced by SQL, wait event, user, host, application or database, with Top SQL (the rest of M5's top statements); a lock tree and blocking graph (M6's live view); a HypoPG setup hint; a showcase demo with live data. | Release candidate on 2026-12-06. Backends and connection usage ([#67](https://github.com/arnab2001/Optischema-Slim/issues/67)) and health checks ([#68](https://github.com/arnab2001/Optischema-Slim/issues/68)) come before v0.4.0. |
 | M4: Post the measured verdict to the pull request | CI marks the deployment and comments the before/after verdict on the PR. | Only if at least three people outside the project ask for it in M2 feedback |
 
-Candidate next milestones are in [future directions](future-directions.md): the rest of M5 load at a glance (top statements by load, per-query wait profile, connection saturation), and M6 locks and blocking.
+Candidate next milestones are in [future directions](future-directions.md): the rest of M5 load at a glance (per-query wait profile, connection saturation) and the rest of M6 locks and blocking (blocking history, migration lock warnings).
 
 Options kept for later, each started only on a concrete request: CloudNativePG writer/reader member separation, OTLP export of OptiSchema's own events, RDS IAM authentication and an ECS example. Accepting OTLP data is not planned, because existing collectors already send PostgreSQL query statistics to existing backends.
 

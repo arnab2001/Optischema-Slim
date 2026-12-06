@@ -2,7 +2,7 @@ import type * as React from "react";
 
 'use client'
 
-import { ArrowRight, CheckCircle2, Zap, Shield, Activity, Cpu, Terminal, Github, ArrowUpRight, Check, Database, Copy } from 'lucide-react'
+import { ArrowRight, CheckCircle2, Zap, Shield, Activity, Cpu, Terminal, Github, ArrowUpRight, Check, Database, Copy, BarChart3, Network } from 'lucide-react'
 import { useState, useEffect, useRef } from 'react'
 
 export default function LandingPage() {
@@ -353,6 +353,78 @@ export default function LandingPage() {
           </div>
         </div>
 
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center mb-32">
+          <div className="space-y-6">
+            <div className="flex items-center gap-3 mb-2">
+              <div className="w-10 h-10 rounded-lg bg-emerald-100 flex items-center justify-center text-emerald-600">
+                <BarChart3 className="w-5 h-5" />
+              </div>
+              <h3 className="text-2xl font-bold text-slate-900">Database Load by Query</h3>
+            </div>
+            <p className="text-slate-600 text-lg leading-relaxed">
+              See where database time goes, the way Amazon RDS Performance Insights draws it: average active sessions over time, sliced by wait event, SQL, user, host or application, on any PostgreSQL 14+ server.
+            </p>
+            <ul className="space-y-3">
+              <li className="flex items-center gap-2 text-slate-600">
+                <CheckCircle2 className="w-5 h-5 text-green-500" />
+                <span>Top SQL with calls/sec, rows/sec and latency per call</span>
+              </li>
+              <li className="flex items-center gap-2 text-slate-600">
+                <CheckCircle2 className="w-5 h-5 text-green-500" />
+                <span>Lock, IO and CPU waits at a glance</span>
+              </li>
+              <li className="flex items-center gap-2 text-slate-600">
+                <CheckCircle2 className="w-5 h-5 text-green-500" />
+                <span>SQL literals stripped before anything is stored</span>
+              </li>
+            </ul>
+          </div>
+          <div className="relative group perspective-1000">
+            <div className="absolute inset-0 bg-gradient-to-tr from-emerald-500/20 to-teal-500/20 rounded-2xl blur-xl group-hover:blur-2xl transition-all duration-500 opacity-60"></div>
+            <img
+              src="screenshots/feature-load.png"
+              alt="Database load chart sliced by wait event, with Top SQL below"
+              className="relative rounded-2xl shadow-2xl border border-slate-200 transform transition-transform duration-500 group-hover:rotate-y-2 group-hover:scale-[1.02]"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center mb-32">
+          <div className="order-2 lg:order-1 relative group perspective-1000">
+            <div className="absolute inset-0 bg-gradient-to-bl from-rose-500/20 to-orange-500/20 rounded-2xl blur-xl group-hover:blur-2xl transition-all duration-500 opacity-60"></div>
+            <img
+              src="screenshots/feature-locks.png"
+              alt="Blocking graph with four lock chains and a deadlock"
+              className="relative rounded-2xl shadow-2xl border border-slate-200 transform transition-transform duration-500 group-hover:-rotate-y-2 group-hover:scale-[1.02]"
+            />
+          </div>
+          <div className="order-1 lg:order-2 space-y-6">
+            <div className="flex items-center gap-3 mb-2">
+              <div className="w-10 h-10 rounded-lg bg-rose-100 flex items-center justify-center text-rose-600">
+                <Network className="w-5 h-5" />
+              </div>
+              <h3 className="text-2xl font-bold text-slate-900">Blocking Graph</h3>
+            </div>
+            <p className="text-slate-600 text-lg leading-relaxed">
+              When queries pile up, see which session blocks which. Root blockers stand out as hubs and waiting sessions as leaves; an idle transaction holding up a migration is obvious at a glance.
+            </p>
+            <ul className="space-y-3">
+              <li className="flex items-center gap-2 text-slate-600">
+                <CheckCircle2 className="w-5 h-5 text-green-500" />
+                <span>Deadlock cycles drawn in red</span>
+              </li>
+              <li className="flex items-center gap-2 text-slate-600">
+                <CheckCircle2 className="w-5 h-5 text-green-500" />
+                <span>Query, wait time and lock mode for every session</span>
+              </li>
+              <li className="flex items-center gap-2 text-slate-600">
+                <CheckCircle2 className="w-5 h-5 text-green-500" />
+                <span>Copyable cancel and terminate SQL, never run for you</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
           <div className="space-y-6">
             <div className="flex items-center gap-3 mb-2">
@@ -455,7 +527,7 @@ export default function LandingPage() {
 
         </div>
         <p className="mt-10 text-center text-sm text-slate-500">
-          Keep it running next to your database with Kubernetes: <a href="https://github.com/arnab2001/Optischema-Slim/blob/main/deploy/kubernetes/README.md" target="_blank" className="hover:text-blue-600 transition-colors">Kubernetes guide</a> · <a href="https://github.com/arnab2001/Optischema-Slim/blob/main/docs/setup.md" target="_blank" className="hover:text-blue-600 transition-colors">Setup guide</a> · <a href="https://github.com/arnab2001/Optischema-Slim/blob/main/docs/connect-database.md" target="_blank" className="hover:text-blue-600 transition-colors">Connect a database</a>
+          Keep it running next to your database with Kubernetes: <a href="https://github.com/arnab2001/Optischema-Slim/blob/main/deploy/kubernetes/README.md" target="_blank" className="hover:text-blue-600 transition-colors">Kubernetes guide</a> · <a href="https://github.com/arnab2001/Optischema-Slim/blob/main/docs/setup.md" target="_blank" className="hover:text-blue-600 transition-colors">Setup guide</a> · <a href="https://github.com/arnab2001/Optischema-Slim/blob/main/docs/connect-database.md" target="_blank" className="hover:text-blue-600 transition-colors">Connect a database</a> · <a href="https://github.com/arnab2001/Optischema-Slim/blob/main/demo/showcase.md" target="_blank" className="hover:text-blue-600 transition-colors">Showcase demo</a> (every feature with live data: <code className="font-mono">make showcase</code>)
         </p>
       </section>
 

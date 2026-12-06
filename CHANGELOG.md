@@ -6,8 +6,14 @@ Every pull request adds its entry under **Unreleased**. A release moves those en
 
 ## [Unreleased]
 
+## [0.4.0-rc2] - 2026-12-06
+
+Pre-release. See where database time goes by query, see which session blocks which, and demo it all with live data.
+
 ### Added
 
+- Where HypoPG is missing, the connection check and "Not tested" index suggestions say in one line why it is recommended, with install steps for Debian, RHEL, Docker, Amazon RDS and Azure in a **How to enable** dropdown, and a new [Enable HypoPG](docs/connect-database.md#enable-hypopg) guide.
+- The landing page shows database load by query and the blocking graph, and links the showcase demo.
 - A showcase demo: `make showcase` starts PostgreSQL 18 with a seeded shop, six services of live traffic, four lock scenarios including a deadlock, schema problems for the Health page and a finished before/after report, so every page has data within minutes. [demo/showcase.md](demo/showcase.md) has a walkthrough to present it.
 - A blocking graph above the lock tree, drawn as a network: one circle per session, sized by how many sessions wait on it, with arrows from each blocking session to the sessions waiting on it, so root blockers stand out as hubs and waiting sessions as leaves. Each chain is laid out on its own and packed to fit the panel; positions stay put between refreshes. Drag to pan, pinch or Ctrl/Cmd + scroll to zoom, drag a session to move it, and click one for its query and copyable cancel and terminate SQL. Root blockers are red, idle-in-transaction roots amber, deadlock cycles red with curved arrows. In a lock queue, arrows implied by a path through another waiter are left out. Draws up to 400 sessions. Arrows animate in the direction the wait flows and root blockers pulse; dragging a session pulls its chain along, selecting one highlights its whole chain, and **Focus in graph** in the lock tree jumps to a session. ([#70](https://github.com/arnab2001/Optischema-Slim/issues/70))
 - A read-only lock tree showing root blockers, nested waiting sessions, lock details, wait durations and deadlock cycles. The Monitor links to it when sessions are blocked; cancel and terminate commands can be copied but are never run by OptiSchema. ([#65](https://github.com/arnab2001/Optischema-Slim/issues/65))
@@ -102,7 +108,8 @@ Track the outcome of one PostgreSQL change.
 
 - First tagged release.
 
-[Unreleased]: https://github.com/arnab2001/Optischema-Slim/compare/v0.4.0-rc1...HEAD
+[Unreleased]: https://github.com/arnab2001/Optischema-Slim/compare/v0.4.0-rc2...HEAD
+[0.4.0-rc2]: https://github.com/arnab2001/Optischema-Slim/compare/v0.4.0-rc1...v0.4.0-rc2
 [0.4.0-rc1]: https://github.com/arnab2001/Optischema-Slim/compare/v0.3.0...v0.4.0-rc1
 [0.3.0]: https://github.com/arnab2001/Optischema-Slim/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/arnab2001/Optischema-Slim/compare/v0.0.1...v0.2.0
