@@ -29,8 +29,9 @@ services:
     ports:
       - "127.0.0.1:${SHOWCASE_DB_PORT:-5434}:5432"
     healthcheck:
-      # Ready once the seed (the last init step) has created its final table.
-      test: ["CMD-SHELL", "psql -U postgres -d optischema_showcase -Atqc \"SELECT 1 FROM pg_class WHERE relname = 'ledger'\" | grep -q 1"]
+      # Ready once the seed (the last init step) has created its final table. Over TCP,
+      # because the init server accepts only socket connections.
+      test: ["CMD-SHELL", "psql -h 127.0.0.1 -U postgres -d optischema_showcase -Atqc \"SELECT 1 FROM pg_class WHERE relname = 'ledger'\" | grep -q 1"]
       interval: 3s
       timeout: 5s
       retries: 100
@@ -49,6 +50,8 @@ services:
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - showcase-history:/app/data
     ports:

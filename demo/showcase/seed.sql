@@ -107,5 +107,5 @@ CREATE TABLE ledger (
     created_at timestamptz NOT NULL DEFAULT now()
 );
 
-ANALYZE customers, subscriptions, products, inventory, orders, order_items, payments;
+ANALYZE customers, subscriptions, products, inventory, orders, order_items, payments, events;
 SELECT pg_stat_statements_reset();

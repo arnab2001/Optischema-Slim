@@ -12,7 +12,7 @@ Every pull request adds its entry under **Unreleased**. A release moves those en
 
 ### Fixed
 
-- The schema health scan waited forever when a table had a lock queued on it, for example an `ALTER TABLE` behind a long transaction. It now sizes tables from the catalog without locking them, gives up on a locked table after 1 second, and reports it as skipped. The unused-index scan uses the same timeout.
+- The schema health scan waited forever when a table had a lock queued on it, for example an `ALTER TABLE` behind a long transaction. It now sizes tables from the catalog without locking them, runs each check with a 1-second lock timeout scoped to its own transaction (so it also holds behind PgBouncer in transaction mode), and reports a table it could not read as skipped. The unused-index scan uses the same timeout.
 
 ### Changed
 

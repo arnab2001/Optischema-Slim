@@ -37,7 +37,7 @@ dev: ## Run both Backend and Frontend (requires make -j)
 
 showcase: ## Start the showcase demo (seeded data, live traffic, locks) on http://127.0.0.1:8090
 	docker compose -f docker-compose.showcase.yml up -d --build
-	@echo "Showcase starting on http://127.0.0.1:8090 (first start seeds data for a few minutes). See demo/showcase.md."
+	@echo "Showcase starting on http://127.0.0.1:$${SHOWCASE_PORT:-8090} (first start seeds data for a few minutes). See demo/showcase.md."
 
 showcase-down: ## Stop the showcase demo (add -v by hand to delete its data)
 	docker compose -f docker-compose.showcase.yml down

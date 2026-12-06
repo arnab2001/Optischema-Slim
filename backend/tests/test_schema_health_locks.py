@@ -9,12 +9,27 @@ from services import schema_health_service as shs
 
 
 class FakeConn:
+    """Answers every check with no rows, except that queries about `locked` time out."""
+
     def __init__(self, locked):
         self.locked = locked
         self.executed = []
+        self.open_transactions = 0
 
-    async def execute(self, sql):
-        self.executed.append(sql)
+    @asynccontextmanager
+    async def transaction(self):
+        self.open_transactions += 1
+        try:
+            yield
+        finally:
+            self.open_transactions -= 1
+
+    async def execute(self, sql, *args):
+        self.executed.append((sql, self.open_transactions))
+
+    def _maybe_lock(self, sql, args):
+        if self.locked in sql or any(self.locked in str(a) for a in args):
+            raise asyncpg.exceptions.LockNotAvailableError("canceling statement due to lock timeout")
 
     async def fetch(self, sql, *args):
         if sql is shs.TABLES_QUERY:
@@ -22,13 +37,16 @@ class FakeConn:
                 {"schemaname": "public", "tablename": "orders", "total_bytes": 10},
                 {"schemaname": "public", "tablename": "subscriptions", "total_bytes": 5},
             ]
+        self._maybe_lock(sql, args)
         return []
 
     async def fetchrow(self, sql, *args):
+        self._maybe_lock(sql, args)
         return None
 
     async def fetchval(self, sql, *args):
-        return None
+        self._maybe_lock(sql, args)
+        return 0
 
 
 class FakePool:
@@ -40,29 +58,33 @@ class FakePool:
         yield self.conn
 
 
-def test_locked_table_is_skipped_and_reported(monkeypatch):
-    conn = FakeConn(locked="public.subscriptions")
-
+def run_scan(monkeypatch, conn):
     async def get_pool():
         return FakePool(conn)
 
-    async def analyze_table(self, c, table_name, table_bytes):
-        if table_name == c.locked:
-            raise asyncpg.exceptions.LockNotAvailableError("canceling statement due to lock timeout")
-        return [{"severity": "P1", "table": table_name}]
-
     monkeypatch.setattr(shs.connection_manager, "get_pool", get_pool)
-    monkeypatch.setattr(shs.SchemaHealthService, "_analyze_table", analyze_table)
+    return asyncio.run(shs.SchemaHealthService().analyze_database_schema())
 
-    result = asyncio.run(shs.SchemaHealthService().analyze_database_schema())
+
+def test_lock_timeout_inside_a_check_skips_the_table(monkeypatch):
+    conn = FakeConn(locked="subscriptions")
+    result = run_scan(monkeypatch, conn)
 
     assert result["success"] is True
     assert result["skipped"] == [{"table": "public.subscriptions", "reason": "locked"}]
     assert result["summary"]["skipped_tables"] == 1
-    assert result["summary"]["tables_with_issues"] == 1
-    assert [i["table"] for i in result["issues"]] == ["public.orders"]
-    assert conn.executed[0] == f"SET lock_timeout = '{shs.SCAN_LOCK_TIMEOUT}'"
-    assert conn.executed[-1] == "RESET lock_timeout"
+    assert result["summary"]["total_tables"] == 2
+
+
+def test_timeout_is_transaction_local(monkeypatch):
+    conn = FakeConn(locked="nothing-is-locked")
+    result = run_scan(monkeypatch, conn)
+
+    assert result["skipped"] == []
+    sets = [(sql, depth) for sql, depth in conn.executed if "lock_timeout" in sql]
+    assert sets, "each check should set a lock timeout"
+    # SET LOCAL inside a transaction: never a session-wide SET that could leak through a pooler.
+    assert all(sql == f"SET LOCAL lock_timeout = '{shs.SCAN_LOCK_TIMEOUT}'" and depth == 1 for sql, depth in sets)
 
 
 def test_table_list_takes_no_relation_locks():

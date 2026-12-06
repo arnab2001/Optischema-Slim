@@ -59,7 +59,7 @@ The page shows four chains:
 - **Schema design**: missing foreign keys on `order_items`, `payments` and `events`, the low-selectivity `orders_status_idx`, and `orders_customer_idx` made redundant by `orders_customer_created_idx`.
 - **Unused indexes**: `events_session_token_idx` is never scanned. Show the staged path: monitor, disable, drop.
 
-The schema scan sets a 1-second `lock_timeout`, so a table held by a lock scenario is skipped and counted as "skipped (locked)" instead of stalling the scan.
+Each schema check runs with a 1-second `lock_timeout`, so the scan never stalls behind the lock scenarios. While the migration waits, `subscriptions` is counted as "1 skipped (locked)" under **Tables**: a talking point for why a monitoring tool must not queue behind application locks.
 
 ### Tracked queries: did the change work
 

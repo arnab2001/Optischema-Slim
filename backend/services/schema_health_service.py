@@ -43,12 +43,17 @@ TABLES_QUERY = """
 
 @asynccontextmanager
 async def scan_lock_timeout(conn):
-    """Set a short lock_timeout for the duration of a scan on a pooled connection."""
-    await conn.execute(f"SET lock_timeout = '{SCAN_LOCK_TIMEOUT}'")
-    try:
+    """Run a scan step in its own transaction with a short lock_timeout.
+
+    SET LOCAL ends with the transaction, so the setting never leaks onto a pooled
+    connection, and it holds under DB_POOLER=transaction, where PgBouncer hands out a
+    server connection per transaction. A failure stays inside this step: COMMIT of an
+    aborted transaction rolls it back without affecting the next step.
+    """
+    async with conn.transaction():
+        await conn.execute(f"SET LOCAL lock_timeout = '{SCAN_LOCK_TIMEOUT}'")
         yield
-    finally:
-        await conn.execute("RESET lock_timeout")
+
 
 class SchemaHealthService:
     """Detects schema design issues that impact performance."""
@@ -63,7 +68,7 @@ class SchemaHealthService:
             return {"error": "No database connection"}
 
         try:
-            async with pool.acquire() as conn, scan_lock_timeout(conn):
+            async with pool.acquire() as conn:
                 tables = await conn.fetch(TABLES_QUERY)
 
                 issues = []
@@ -108,34 +113,38 @@ class SchemaHealthService:
             logger.error(f"Schema health analysis failed: {e}")
             return {"error": str(e)}
 
+    async def _timed(self, conn, check, *args):
+        async with scan_lock_timeout(conn):
+            return await check(conn, *args)
+
     async def _analyze_table(self, conn, table_name: str, table_bytes: int) -> List[Dict[str, Any]]:
         """Run all schema health checks for a single table."""
         issues = []
 
         # Check 1: Excessive indexes
-        excessive = await self._check_excessive_indexes(conn, table_name, table_bytes)
+        excessive = await self._timed(conn, self._check_excessive_indexes, table_name, table_bytes)
         if excessive:
             issues.append(excessive)
 
         # Check 2: Low cardinality indexes
-        low_card = await self._check_low_cardinality_indexes(conn, table_name)
+        low_card = await self._timed(conn, self._check_low_cardinality_indexes, table_name)
         issues.extend(low_card)
 
         # Check 3: Redundant/duplicate indexes
-        redundant = await self._check_redundant_indexes(conn, table_name)
+        redundant = await self._timed(conn, self._check_redundant_indexes, table_name)
         issues.extend(redundant)
 
         # Check 4: Missing foreign key constraints
-        missing_fks = await self._check_missing_foreign_keys(conn, table_name)
+        missing_fks = await self._timed(conn, self._check_missing_foreign_keys, table_name)
         issues.extend(missing_fks)
 
         # Check 5: Partitioning candidates
-        partition_candidate = await self._check_partitioning_candidate(conn, table_name, table_bytes)
+        partition_candidate = await self._timed(conn, self._check_partitioning_candidate, table_name, table_bytes)
         if partition_candidate:
             issues.append(partition_candidate)
 
         # Check 6: Wide table with unused columns (if we have column stats)
-        wide_table = await self._check_wide_table(conn, table_name)
+        wide_table = await self._timed(conn, self._check_wide_table, table_name)
         if wide_table:
             issues.append(wide_table)
 
@@ -164,6 +173,8 @@ class SchemaHealthService:
                         "table_size": table_bytes
                     }
                 }
+        except asyncpg.exceptions.LockNotAvailableError:
+            raise
         except Exception as e:
             logger.error(f"Failed to check excessive indexes for {table_name}: {e}")
         return None
@@ -207,6 +218,8 @@ class SchemaHealthService:
                         "null_fraction": float(col['null_frac'])
                     }
                 })
+        except asyncpg.exceptions.LockNotAvailableError:
+            raise
         except Exception as e:
             logger.error(f"Failed to check low cardinality indexes for {table_name}: {e}")
 
@@ -278,6 +291,8 @@ class SchemaHealthService:
                                 "covering_columns": cols2
                             }
                         })
+        except asyncpg.exceptions.LockNotAvailableError:
+            raise
         except Exception as e:
             logger.error(f"Failed to check redundant indexes for {table_name}: {e}")
 
@@ -317,6 +332,8 @@ class SchemaHealthService:
                         "data_type": col['data_type']
                     }
                 })
+        except asyncpg.exceptions.LockNotAvailableError:
+            raise
         except Exception as e:
             logger.error(f"Failed to check missing FKs for {table_name}: {e}")
 
@@ -350,6 +367,8 @@ class SchemaHealthService:
                         "time_columns": [c['column_name'] for c in time_cols]
                     }
                 }
+        except asyncpg.exceptions.LockNotAvailableError:
+            raise
         except Exception as e:
             logger.error(f"Failed to check partitioning for {table_name}: {e}")
 
@@ -377,6 +396,8 @@ class SchemaHealthService:
                         "column_count": col_count
                     }
                 }
+        except asyncpg.exceptions.LockNotAvailableError:
+            raise
         except Exception as e:
             logger.error(f"Failed to check wide table for {table_name}: {e}")
 
