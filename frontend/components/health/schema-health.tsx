@@ -37,8 +37,10 @@ interface SchemaHealthResult {
         p0_count: number;
         p1_count: number;
         p2_count: number;
+        skipped_tables?: number;
     };
     issues: SchemaIssue[];
+    skipped?: { table: string; reason: string }[];
     error?: string;
     _cached?: boolean;
     _cache_age_seconds?: number;
@@ -427,6 +429,14 @@ export function SchemaHealth() {
                         <div className="text-xs mt-1 text-[var(--wb-muted)]">
                             {result.summary.tables_with_issues} with issues
                         </div>
+                        {result.skipped && result.skipped.length > 0 && (
+                            <div
+                                className="text-xs mt-1 text-[var(--wb-amber)]"
+                                title={`Locked by another session, not checked: ${result.skipped.map(s => s.table).join(", ")}`}
+                            >
+                                {result.skipped.length} skipped (locked)
+                            </div>
+                        )}
                     </div>
 
                     <div className="p-4 rounded-xl border bg-[var(--wb-surface)] border-[var(--wb-border)]">

@@ -7,10 +7,53 @@ and staged decommissioning workflow.
 
 import logging
 import math
+from contextlib import asynccontextmanager
 from typing import Dict, Any, List
+
+import asyncpg
+
 from connection_manager import connection_manager
 
 logger = logging.getLogger(__name__)
+
+# A monitoring scan must never wait behind application locks. Size functions
+# and planner statistics take ACCESS SHARE locks, which queue behind a pending
+# ACCESS EXCLUSIVE request (an ALTER TABLE waiting on a long transaction). With
+# a lock timeout, the scan skips that table and says so instead of hanging.
+SCAN_LOCK_TIMEOUT = "1s"
+
+# Sizes from pg_class page counts: no relation locks, accurate as of the last
+# VACUUM or ANALYZE, which is enough to rank tables and spot large ones.
+TABLES_QUERY = """
+    SELECT n.nspname AS schemaname, c.relname AS tablename,
+           ((c.relpages
+             + COALESCE((SELECT t.relpages FROM pg_class t WHERE t.oid = c.reltoastrelid), 0)
+             + COALESCE((SELECT sum(i.relpages) FROM pg_index x
+                         JOIN pg_class i ON i.oid = x.indexrelid
+                         WHERE x.indrelid = c.oid), 0))
+            * current_setting('block_size')::bigint)::bigint AS total_bytes
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE c.relkind IN ('r', 'p')
+      AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+      AND n.nspname NOT LIKE 'pg_toast%'
+    ORDER BY total_bytes DESC
+"""
+
+
+@asynccontextmanager
+async def scan_lock_timeout(conn):
+    """Run a scan step in its own transaction with a short lock_timeout.
+
+    SET LOCAL ends with the transaction, so the setting never leaks onto a pooled
+    connection, and it holds under DB_POOLER=transaction, where PgBouncer hands out a
+    server connection per transaction. A failure stays inside this step: COMMIT of an
+    aborted transaction rolls it back without affecting the next step.
+    """
+    async with conn.transaction():
+        await conn.execute(f"SET LOCAL lock_timeout = '{SCAN_LOCK_TIMEOUT}'")
+        yield
+
 
 class SchemaHealthService:
     """Detects schema design issues that impact performance."""
@@ -26,14 +69,7 @@ class SchemaHealthService:
 
         try:
             async with pool.acquire() as conn:
-                # Get all user tables
-                tables = await conn.fetch("""
-                    SELECT schemaname, tablename,
-                           pg_total_relation_size(schemaname||'.'||tablename) as total_bytes
-                    FROM pg_tables
-                    WHERE schemaname NOT IN ('pg_catalog', 'information_schema')
-                    ORDER BY pg_total_relation_size(schemaname||'.'||tablename) DESC
-                """)
+                tables = await conn.fetch(TABLES_QUERY)
 
                 issues = []
                 summary = {
@@ -43,10 +79,16 @@ class SchemaHealthService:
                     "p1_count": 0,
                     "p2_count": 0
                 }
+                skipped = []
 
                 for table in tables:
                     table_name = f"{table['schemaname']}.{table['tablename']}"
-                    table_issues = await self._analyze_table(conn, table_name, table['total_bytes'])
+                    try:
+                        table_issues = await self._analyze_table(conn, table_name, table['total_bytes'])
+                    except asyncpg.exceptions.LockNotAvailableError:
+                        logger.info("Schema health skipped %s: locked by another session", table_name)
+                        skipped.append({"table": table_name, "reason": "locked"})
+                        continue
 
                     if table_issues:
                         summary["tables_with_issues"] += 1
@@ -59,44 +101,50 @@ class SchemaHealthService:
                                 summary["p2_count"] += 1
                         issues.extend(table_issues)
 
+                summary["skipped_tables"] = len(skipped)
                 return {
                     "success": True,
                     "summary": summary,
-                    "issues": issues
+                    "issues": issues,
+                    "skipped": skipped,
                 }
 
         except Exception as e:
             logger.error(f"Schema health analysis failed: {e}")
             return {"error": str(e)}
 
+    async def _timed(self, conn, check, *args):
+        async with scan_lock_timeout(conn):
+            return await check(conn, *args)
+
     async def _analyze_table(self, conn, table_name: str, table_bytes: int) -> List[Dict[str, Any]]:
         """Run all schema health checks for a single table."""
         issues = []
 
         # Check 1: Excessive indexes
-        excessive = await self._check_excessive_indexes(conn, table_name, table_bytes)
+        excessive = await self._timed(conn, self._check_excessive_indexes, table_name, table_bytes)
         if excessive:
             issues.append(excessive)
 
         # Check 2: Low cardinality indexes
-        low_card = await self._check_low_cardinality_indexes(conn, table_name)
+        low_card = await self._timed(conn, self._check_low_cardinality_indexes, table_name)
         issues.extend(low_card)
 
         # Check 3: Redundant/duplicate indexes
-        redundant = await self._check_redundant_indexes(conn, table_name)
+        redundant = await self._timed(conn, self._check_redundant_indexes, table_name)
         issues.extend(redundant)
 
         # Check 4: Missing foreign key constraints
-        missing_fks = await self._check_missing_foreign_keys(conn, table_name)
+        missing_fks = await self._timed(conn, self._check_missing_foreign_keys, table_name)
         issues.extend(missing_fks)
 
         # Check 5: Partitioning candidates
-        partition_candidate = await self._check_partitioning_candidate(conn, table_name, table_bytes)
+        partition_candidate = await self._timed(conn, self._check_partitioning_candidate, table_name, table_bytes)
         if partition_candidate:
             issues.append(partition_candidate)
 
         # Check 6: Wide table with unused columns (if we have column stats)
-        wide_table = await self._check_wide_table(conn, table_name)
+        wide_table = await self._timed(conn, self._check_wide_table, table_name)
         if wide_table:
             issues.append(wide_table)
 
@@ -125,6 +173,8 @@ class SchemaHealthService:
                         "table_size": table_bytes
                     }
                 }
+        except asyncpg.exceptions.LockNotAvailableError:
+            raise
         except Exception as e:
             logger.error(f"Failed to check excessive indexes for {table_name}: {e}")
         return None
@@ -168,6 +218,8 @@ class SchemaHealthService:
                         "null_fraction": float(col['null_frac'])
                     }
                 })
+        except asyncpg.exceptions.LockNotAvailableError:
+            raise
         except Exception as e:
             logger.error(f"Failed to check low cardinality indexes for {table_name}: {e}")
 
@@ -239,6 +291,8 @@ class SchemaHealthService:
                                 "covering_columns": cols2
                             }
                         })
+        except asyncpg.exceptions.LockNotAvailableError:
+            raise
         except Exception as e:
             logger.error(f"Failed to check redundant indexes for {table_name}: {e}")
 
@@ -278,6 +332,8 @@ class SchemaHealthService:
                         "data_type": col['data_type']
                     }
                 })
+        except asyncpg.exceptions.LockNotAvailableError:
+            raise
         except Exception as e:
             logger.error(f"Failed to check missing FKs for {table_name}: {e}")
 
@@ -311,6 +367,8 @@ class SchemaHealthService:
                         "time_columns": [c['column_name'] for c in time_cols]
                     }
                 }
+        except asyncpg.exceptions.LockNotAvailableError:
+            raise
         except Exception as e:
             logger.error(f"Failed to check partitioning for {table_name}: {e}")
 
@@ -338,6 +396,8 @@ class SchemaHealthService:
                         "column_count": col_count
                     }
                 }
+        except asyncpg.exceptions.LockNotAvailableError:
+            raise
         except Exception as e:
             logger.error(f"Failed to check wide table for {table_name}: {e}")
 
@@ -368,7 +428,7 @@ class SchemaHealthService:
             return {"error": "No database connection"}
 
         try:
-            async with pool.acquire() as conn:
+            async with pool.acquire() as conn, scan_lock_timeout(conn):
                 # 1. Get stats age (days since last reset)
                 stats_age = await conn.fetchval("""
                     SELECT EXTRACT(EPOCH FROM (now() - stats_reset)) / 86400.0

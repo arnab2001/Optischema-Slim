@@ -5,6 +5,7 @@ This guide covers five ways to run OptiSchema, what a healthy first connection l
 | You want to | Use | Needs |
 |---|---|---|
 | See a finished before/after report in a few minutes | [Seeded demo with Docker](#seeded-demo-with-docker) | Docker with Compose |
+| Demo every feature with live data: load, locks, health findings and a report | [Showcase demo](../demo/showcase.md) (`make showcase`) | Docker with Compose |
 | Use it on your own database | [Run the image](#run-the-image) | Docker |
 | Keep collecting for days without your laptop | [Run in Kubernetes](#run-in-kubernetes) | A Kubernetes cluster that can reach the database |
 | Use it with local PostgreSQL binaries instead of Docker | [Seeded demo without Docker](#seeded-demo-without-docker) | PostgreSQL 14+ server binaries, uv, npm |

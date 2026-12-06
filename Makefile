@@ -1,7 +1,7 @@
 # OptiSchema Slim Makefile
 # Commands for local development and Docker operations
 
-.PHONY: help dev dev-backend dev-frontend install lock docker-up docker-down clean logs
+.PHONY: help dev dev-backend dev-frontend install lock docker-up docker-down clean logs showcase showcase-down
 
 # The pinned backend dependencies build on Python 3.11. Override with PYTHON=/path/to/python3.11.
 PYTHON ?= python3.11
@@ -34,6 +34,13 @@ dev-frontend: ## Run Frontend locally (Vite, proxies /api to :8080)
 dev: ## Run both Backend and Frontend (requires make -j)
 	@echo "🚀 Starting OptiSchema Development Environment..."
 	@make -j 2 dev-backend dev-frontend
+
+showcase: ## Start the showcase demo (seeded data, live traffic, locks) on http://127.0.0.1:8090
+	docker compose -f docker-compose.showcase.yml up -d --build
+	@echo "Showcase starting on http://127.0.0.1:$${SHOWCASE_PORT:-8090} (first start seeds data for a few minutes). See demo/showcase.md."
+
+showcase-down: ## Stop the showcase demo (add -v by hand to delete its data)
+	docker compose -f docker-compose.showcase.yml down
 
 docker-up: ## Start services with Docker Compose
 	@echo "🐳 Starting Docker services..."

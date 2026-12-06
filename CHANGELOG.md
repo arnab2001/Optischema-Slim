@@ -6,14 +6,19 @@ Every pull request adds its entry under **Unreleased**. A release moves those en
 
 ## [Unreleased]
 
+### Added
+
+- A showcase demo: `make showcase` starts PostgreSQL 18 with a seeded shop, six services of live traffic, four lock scenarios including a deadlock, schema problems for the Health page and a finished before/after report, so every page has data within minutes. [demo/showcase.md](demo/showcase.md) has a walkthrough to present it.
+- A blocking graph above the lock tree, drawn as a network: one circle per session, sized by how many sessions wait on it, with arrows from each blocking session to the sessions waiting on it, so root blockers stand out as hubs and waiting sessions as leaves. Each chain is laid out on its own and packed to fit the panel; positions stay put between refreshes. Drag to pan, pinch or Ctrl/Cmd + scroll to zoom, drag a session to move it, and click one for its query and copyable cancel and terminate SQL. Root blockers are red, idle-in-transaction roots amber, deadlock cycles red with curved arrows. In a lock queue, arrows implied by a path through another waiter are left out. Draws up to 400 sessions. Arrows animate in the direction the wait flows and root blockers pulse; dragging a session pulls its chain along, selecting one highlights its whole chain, and **Focus in graph** in the lock tree jumps to a session. ([#70](https://github.com/arnab2001/Optischema-Slim/issues/70))
+- A read-only lock tree showing root blockers, nested waiting sessions, lock details, wait durations and deadlock cycles. The Monitor links to it when sessions are blocked; cancel and terminate commands can be copied but are never run by OptiSchema. ([#65](https://github.com/arnab2001/Optischema-Slim/issues/65))
+
 ### Changed
 
 - The database load chart is driven by queries, like Amazon RDS Performance Insights. Slice average active sessions by wait event (`Lock:relation`, `IO:DataFileRead`, `CPU`), SQL, host, user, session type, application or database, as bars or lines. A Dimensions table below lists Top SQL, waits, hosts, users and more; selecting a row filters the chart. Top SQL shows calls/sec, rows/sec and ms/call from `pg_stat_statements` on PostgreSQL 14+. SQL text is stored only with literals removed. Load history recorded by v0.4.0-rc1 is not carried over. ([#69](https://github.com/arnab2001/Optischema-Slim/issues/69))
 
-### Added
+### Fixed
 
-- A blocking graph above the lock tree, drawn as a network: one circle per session, sized by how many sessions wait on it, with arrows from each blocking session to the sessions waiting on it, so root blockers stand out as hubs and waiting sessions as leaves. Each chain is laid out on its own and packed to fit the panel; positions stay put between refreshes. Drag to pan, pinch or Ctrl/Cmd + scroll to zoom, drag a session to move it, and click one for its query and copyable cancel and terminate SQL. Root blockers are red, idle-in-transaction roots amber, deadlock cycles red with curved arrows. In a lock queue, arrows implied by a path through another waiter are left out. Draws up to 400 sessions. Arrows animate in the direction the wait flows and root blockers pulse; dragging a session pulls its chain along, selecting one highlights its whole chain, and **Focus in graph** in the lock tree jumps to a session. ([#70](https://github.com/arnab2001/Optischema-Slim/issues/70))
-- A read-only lock tree showing root blockers, nested waiting sessions, lock details, wait durations and deadlock cycles. The Monitor links to it when sessions are blocked; cancel and terminate commands can be copied but are never run by OptiSchema. ([#65](https://github.com/arnab2001/Optischema-Slim/issues/65))
+- The schema health scan waited forever when a table had a lock queued on it, for example an `ALTER TABLE` behind a long transaction. It now sizes tables from the catalog without locking them, runs each check with a 1-second lock timeout scoped to its own transaction (so it also holds behind PgBouncer in transaction mode), and reports a table it could not read as skipped. The unused-index scan uses the same timeout.
 
 ## [0.4.0-rc1] - 2026-12-05
 
